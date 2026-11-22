@@ -12,10 +12,16 @@ CORS(app)
 SOUNDSTAT_KEY = os.environ.get("SOUNDSTAT_API_KEY", "")
 JAMENDO_CLIENT_ID = os.environ.get("JAMENDO_CLIENT_ID", "56d30c95")
 
-CACHE_TTL = 1200
+CACHE_TTL = 1800
 RELATED_CACHE = {}
 RESOLVE_CACHE = {}
-AUDIO_CACHE = {}
+
+SAAVN_MIRRORS = [
+    "https://saavn.dev",
+    "https://saavn.sumit.co",
+    "https://jiosaavn-api-privatecvc2.vercel.app",
+    "https://jiosaavn-api-lemon.vercel.app"
+]
 
 AUDIUS_NODES = [
     "https://discoveryprovider.audius.co",
@@ -32,9 +38,9 @@ PIPED_INSTANCES = [
 
 INV_INSTANCES = [
     "https://inv.nadeko.net",
-    "https://yt.artemislena.eu",
     "https://invidious.nerdvpn.de",
-    "https://invidious.jing.rocks"
+    "https://inv.thepixora.com",
+    "https://yt.artemislena.eu"
 ]
 
 try:
@@ -49,7 +55,7 @@ def get_cache(store, key):
     return None
 
 def set_cache(store, key, val):
-    if len(store) > 400:
+    if len(store) > 500:
         store.clear()
     store[key] = {"ts": time.time(), "val": val}
 
@@ -59,49 +65,56 @@ def add_no_cache_headers(response):
     response.headers["Pragma"] = "no-cache"
     return response
 
-def search_saavn_tracks(query, limit=8):
+def search_saavn_tracks(query, limit=6):
     out = []
-    try:
-        r = requests.get(
-            "https://saavn.dev/api/search/songs",
-            params={"query": query, "limit": limit},
-            timeout=3.0
-        )
-        if r.ok:
-            results = ((r.json().get("data") or {}).get("results")) or []
+    mirrors = list(SAAVN_MIRRORS)
+    random.shuffle(mirrors)
+    for base in mirrors[:2]:
+        try:
+            r = requests.get(
+                f"{base}/api/search/songs",
+                params={"query": query, "limit": limit},
+                timeout=2.6
+            )
+            if not r.ok:
+                continue
+            data = r.json()
+            results = ((data.get("data") or {}).get("results")) or data.get("results") or []
             for item in results:
                 dur = int(item.get("duration") or 0)
                 if dur < 60:
                     continue
                 dls = item.get("downloadUrl") or []
-                aud = dls[-1].get("url") if dls else ""
+                aud = dls[-1].get("url") if isinstance(dls, list) and dls else (item.get("media_url") or "")
                 if not aud:
                     continue
                 imgs = item.get("image") or []
-                cover = imgs[-1].get("url") if imgs else ""
+                cover = imgs[-1].get("url") if isinstance(imgs, list) and imgs else (item.get("image") if isinstance(item.get("image"), str) else "")
                 primary_artists = ((item.get("artists") or {}).get("primary")) or []
-                artist_str = ", ".join([a.get("name", "") for a in primary_artists if a.get("name")]) or "Unknown Artist"
+                artist_str = ", ".join([a.get("name", "") for a in primary_artists if a.get("name")]) or item.get("primaryArtists") or "Unknown Artist"
                 out.append({
                     "videoId": "",
                     "trackId": f"svn_{item.get('id', '')}",
-                    "title": item.get("name", "Unknown"),
+                    "title": item.get("name") or item.get("song") or "Unknown",
                     "artist": artist_str,
                     "duration": f"{dur // 60}:{dur % 60:02d}",
                     "cover": cover,
                     "directAudio": aud
                 })
-    except Exception:
-        pass
+            if out:
+                break
+        except Exception:
+            continue
     return out
 
-def search_audius_tracks(query, limit=10):
+def search_audius_tracks(query, limit=8):
     out = []
     node = random.choice(AUDIUS_NODES)
     try:
         r = requests.get(
             f"{node}/v1/tracks/search",
             params={"query": query, "limit": limit},
-            timeout=3.2
+            timeout=2.8
         )
         if r.ok:
             for item in r.json().get("data", []):
@@ -123,14 +136,37 @@ def search_audius_tracks(query, limit=10):
         pass
     return out
 
-def search_deezer_metadata(query, limit=15):
+def search_jamendo_tracks(query, limit=5):
     out = []
     try:
         r = requests.get(
-            "https://api.deezer.com/search",
-            params={"q": query, "limit": limit},
-            timeout=3.0
+            "https://api.jamendo.com/v3.0/tracks/",
+            params={"client_id": JAMENDO_CLIENT_ID, "format": "json", "limit": limit, "search": query, "audioformat": "mp32"},
+            timeout=2.6
         )
+        if r.ok:
+            for item in r.json().get("results", []):
+                aud = item.get("audio")
+                dur = int(item.get("duration") or 180)
+                if not aud or dur < 60:
+                    continue
+                out.append({
+                    "videoId": "",
+                    "trackId": f"jam_{item.get('id', '')}",
+                    "title": item.get("name", "Unknown"),
+                    "artist": item.get("artist_name", "Jamendo Artist"),
+                    "duration": f"{dur // 60}:{dur % 60:02d}",
+                    "cover": item.get("album_image") or item.get("image") or "",
+                    "directAudio": aud
+                })
+    except Exception:
+        pass
+    return out
+
+def search_deezer_metadata(query, limit=18):
+    out = []
+    try:
+        r = requests.get("https://api.deezer.com/search", params={"q": query, "limit": limit}, timeout=2.8)
         if r.ok:
             for item in r.json().get("data", []):
                 title = item.get("title")
@@ -154,12 +190,7 @@ def search_deezer_metadata(query, limit=15):
 
 @app.route("/api/health")
 def health():
-    return jsonify({
-        "status": "ok",
-        "version": "3.0",
-        "ytmusicapi": bool(yt),
-        "soundstat": bool(SOUNDSTAT_KEY)
-    })
+    return jsonify({"status": "ok", "version": "4.0-unlocker", "ytmusicapi": bool(yt)})
 
 @app.route("/api/search")
 def search():
@@ -182,7 +213,6 @@ def search():
                 seen.add(k)
                 results.append(it)
 
-    # 1. ytmusicapi (akurat + langsung membawa videoId 11-karakter)
     if yt:
         try:
             raw = yt.search(q, filter="songs", limit=limit)
@@ -207,17 +237,15 @@ def search():
         except Exception:
             pass
 
-    # 2. Deezer Public API (katalog artis major label lengkap & sampul HD)
     if len(results) < limit:
         add_unique(search_deezer_metadata(q, limit))
 
-    # 3. iTunes Metadata Backup
     if len(results) < limit:
         try:
             ir = requests.get(
                 "https://itunes.apple.com/search",
                 params={"term": q, "media": "music", "entity": "song", "limit": limit, "country": "ID"},
-                timeout=3.0
+                timeout=2.8
             )
             if ir.ok:
                 it_items = []
@@ -235,13 +263,12 @@ def search():
         except Exception:
             pass
 
-    # 4. JioSaavn & Audius Direct Full Tracks
     if len(results) < limit:
-        add_unique(search_saavn_tracks(q, 6))
+        add_unique(search_saavn_tracks(q, 5))
     if len(results) < limit:
-        add_unique(search_audius_tracks(q, 6))
+        add_unique(search_audius_tracks(q, 5))
 
-    return jsonify({"source": "v3-unified", "results": results[:limit]})
+    return jsonify({"source": "v4-unlocker", "results": results[:limit]})
 
 @app.route("/api/resolve")
 def resolve_full_track():
@@ -259,68 +286,67 @@ def resolve_full_track():
     q = f"{title} {artist}".strip()
     t_low = title.lower()
     streams = []
-    best_vid = vid if len(vid) == 11 else ""
+    alt_vids = []
+    if len(vid) == 11:
+        alt_vids.append(vid)
 
-    # 1. Cek JioSaavn 320kbps Full Track
+    # 1. JioSaavn 320kbps Multi-Mirror
     for item in search_saavn_tracks(q, 4):
         name = (item.get("title") or "").lower()
         if item.get("directAudio") and (t_low[:4] in name or name[:4] in t_low):
             streams.append({"url": item["directAudio"], "tag": "FULL 320KBPS • SAAVN"})
             break
 
-    # 2. Cek Audius Multi-Node Full Track
-    for item in search_audius_tracks(q, 5):
+    # 2. Audius Multi-Node
+    for item in search_audius_tracks(q, 4):
         name = (item.get("title") or "").lower()
         if item.get("directAudio") and (t_low[:4] in name or name[:4] in t_low):
             streams.append({"url": item["directAudio"], "tag": "FULL TRACK • AUDIUS"})
             break
 
-    # 3. Pastikan punya videoId resmi dari ytmusicapi
-    if not best_vid and yt:
-        try:
-            hits = yt.search(q, filter="songs", limit=3)
-            for h in hits:
-                v = h.get("videoId")
-                if v and len(v) == 11:
-                    best_vid = v
-                    break
-        except Exception:
-            pass
+    # 3. Jamendo Full Audio
+    if not streams:
+        for item in search_jamendo_tracks(q, 2):
+            name = (item.get("title") or "").lower()
+            if item.get("directAudio") and (t_low[:4] in name or name[:4] in t_low):
+                streams.append({"url": item["directAudio"], "tag": "FULL TRACK • JAMENDO"})
+                break
 
-    # 4. Ekstraksi stream dari Invidious & Piped jika videoId tersedia
-    if best_vid:
+    # 4. Kumpulkan multi-videoId (Songs + Topic/Official Audio + Lyrics Video) agar kebal blokir embed
+    if yt:
+        for sq, flt, lim in [(q, "songs", 3), (f"{q} official audio", "videos", 2), (f"{q} lyrics", "videos", 2)]:
+            try:
+                hits = yt.search(sq, filter=flt, limit=lim)
+                for h in hits:
+                    v = h.get("videoId")
+                    if v and len(v) == 11 and v not in alt_vids:
+                        alt_vids.append(v)
+            except Exception:
+                continue
+
+    best_vid = alt_vids[0] if alt_vids else ""
+
+    # 5. Ekstrak stream audio langsung dari Invidious/Piped jika belum ada directAudio
+    if best_vid and not streams:
         inv_pool = list(INV_INSTANCES)
         random.shuffle(inv_pool)
         for base in inv_pool[:2]:
             try:
-                r = requests.get(f"{base}/api/v1/videos/{best_vid}", timeout=2.4)
+                r = requests.get(f"{base}/api/v1/videos/{best_vid}", timeout=2.2)
                 if r.ok:
                     for f in (r.json().get("adaptiveFormats") or []):
                         mime = f.get("type") or ""
                         if ("audio/mp4" in mime or "audio/webm" in mime) and f.get("url"):
                             streams.append({"url": f["url"], "tag": "FULL AUDIO • STREAM"})
                             break
-                if len(streams) >= 2:
+                if streams:
                     break
             except Exception:
                 continue
 
-        if not streams:
-            piped_pool = list(PIPED_INSTANCES)
-            random.shuffle(piped_pool)
-            for base in piped_pool[:2]:
-                try:
-                    r = requests.get(f"{base}/streams/{best_vid}", timeout=2.4)
-                    if r.ok:
-                        for f in (r.json().get("audioStreams") or []):
-                            if f.get("url"):
-                                streams.append({"url": f["url"], "tag": "FULL AUDIO • HI-FI"})
-                                break
-                except Exception:
-                    continue
-
     res = {
         "videoId": best_vid,
+        "altVideoIds": alt_vids[:5],
         "directAudio": streams[0]["url"] if streams else "",
         "streams": streams
     }
@@ -345,7 +371,7 @@ def related():
                 "https://soundstat.info/api/v1/tracks",
                 params={"q": q, "limit": 1},
                 headers={"X-API-Key": SOUNDSTAT_KEY},
-                timeout=3.0
+                timeout=2.8
             )
             if sr.ok:
                 items = sr.json().get("tracks") or sr.json().get("results") or []
@@ -355,7 +381,7 @@ def related():
                         f"https://soundstat.info/api/v1/tracks/{tid}/recommendations",
                         params={"limit": 18},
                         headers={"X-API-Key": SOUNDSTAT_KEY},
-                        timeout=3.0
+                        timeout=2.8
                     )
                     if rr.ok:
                         rec_list = rr.json().get("tracks") or rr.json().get("recommendations") or []

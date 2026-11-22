@@ -6,20 +6,21 @@
   <meta name="theme-color" content="#0b0b0f" />
   <title>VIBE Music</title>
   <style>
+    :root { --accent: #FF0055; --ambient: #290e1b; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
-      background: linear-gradient(180deg, #1d0a13 0%, #0b0b0f 30%, #08080b 100%);
+      background: linear-gradient(180deg, #1b0a12 0%, #0b0b0f 30%, #08080b 100%);
       color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       min-height: 100vh;
-      padding-bottom: 140px;
+      padding-bottom: 142px;
       overflow-x: hidden;
     }
     .topbar {
       position: sticky; top: 0; z-index: 40;
       display: flex; align-items: center; justify-content: space-between;
-      padding: 14px 16px;
-      background: rgba(13, 10, 14, 0.9);
+      padding: 13px 16px;
+      background: rgba(12, 10, 14, 0.92);
       backdrop-filter: blur(16px);
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.3px; }
@@ -27,15 +28,15 @@
       width: 28px; height: 28px; border-radius: 50%;
       background: linear-gradient(135deg, #FF0055, #ff4d88);
       display: grid; place-items: center; font-size: 12px;
-      box-shadow: 0 0 14px rgba(255, 0, 85, 0.5);
+      box-shadow: 0 0 14px rgba(255, 0, 85, 0.55);
     }
     .icon-btn {
       background: rgba(255,255,255,0.08); border: none; color: #fff;
       width: 36px; height: 36px; border-radius: 50%;
       display: grid; place-items: center; cursor: pointer; font-size: 15px;
-      transition: transform 0.15s ease, background 0.2s ease;
+      transition: transform 0.14s ease, background 0.2s ease;
     }
-    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn:active { transform: scale(0.9); }
     .chips-row {
       display: flex; gap: 8px; overflow-x: auto; padding: 6px 16px 14px;
       scrollbar-width: none;
@@ -80,7 +81,7 @@
       display: flex; align-items: center; gap: 12px;
       background: rgba(255,255,255,0.045); padding: 8px 10px; border-radius: 12px; cursor: pointer;
     }
-    .v-row.playing-row { border: 1px solid rgba(255, 0, 85, 0.5); background: rgba(255, 0, 85, 0.12); }
+    .v-row.playing-row { border: 1px solid rgba(255, 0, 85, 0.55); background: rgba(255, 0, 85, 0.14); }
     .v-row img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: #222; flex-shrink: 0; }
     .v-meta { flex: 1; min-width: 0; }
     .v-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -96,12 +97,14 @@
     }
     .mini-player {
       position: fixed; left: 10px; right: 10px; bottom: 64px; z-index: 50;
-      background: rgba(27, 24, 34, 0.96); backdrop-filter: blur(14px);
+      background: rgba(26, 22, 32, 0.96); backdrop-filter: blur(16px);
       border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 14px; padding: 8px 12px;
-      display: none; align-items: center; gap: 10px;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.7);
+      border-radius: 14px; padding: 8px 12px 10px;
+      display: none; align-items: center; gap: 10px; overflow: hidden;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.72);
     }
+    .mini-prog-track { position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: rgba(255,255,255,0.1); }
+    .mini-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #FF0055, #ff6b9d); transition: width 0.25s linear; }
     .mini-player img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; }
     .mini-meta { flex: 1; min-width: 0; cursor: pointer; }
     .mini-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -118,25 +121,27 @@
     .nav-item.active { color: #FF0055; }
     .full-player {
       position: fixed; inset: 0; z-index: 80;
-      background: linear-gradient(180deg, #270f1b 0%, #0b0b0f 100%);
-      display: none; flex-direction: column; padding: 16px 18px 22px;
+      background: linear-gradient(180deg, var(--ambient) 0%, #0b0b0f 78%);
+      transition: background 0.7s ease;
+      display: none; flex-direction: column; padding: 14px 18px 22px;
       overflow-y: auto;
     }
     .fp-top { display: flex; justify-content: space-between; align-items: center; }
     .fp-art {
-      width: min(72vw, 290px); aspect-ratio: 1 / 1; border-radius: 18px;
-      object-fit: cover; margin: 18px auto 14px; box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+      width: min(68vw, 270px); aspect-ratio: 1 / 1; border-radius: 18px;
+      object-fit: cover; margin: 14px auto 10px; box-shadow: 0 18px 42px rgba(0,0,0,0.68);
       background: #1e1e26;
     }
+    .viz-canvas { width: min(68vw, 270px); height: 26px; margin: 0 auto 8px; display: block; }
     .fp-badge {
       align-self: center; font-size: 10px; font-weight: 800; letter-spacing: 0.6px;
-      background: rgba(255,0,85,0.2); color: #ff7aa8; border: 1px solid rgba(255,0,85,0.45);
+      background: rgba(255,0,85,0.22); color: #ff85ae; border: 1px solid rgba(255,0,85,0.45);
       padding: 4px 11px; border-radius: 999px; margin-bottom: 10px;
     }
     .fp-info { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .fp-title { font-size: 19px; font-weight: 800; }
-    .fp-artist { font-size: 13px; color: #bbb; margin-top: 2px; }
-    .progress-wrap { margin: 14px 0 4px; }
+    .fp-artist { font-size: 13px; color: #ff85ae; margin-top: 2px; cursor: pointer; text-decoration: underline dotted rgba(255,133,174,0.5); }
+    .progress-wrap { margin: 12px 0 4px; }
     .progress-bar { width: 100%; accent-color: #FF0055; }
     .time-row { display: flex; justify-content: space-between; font-size: 11px; color: #aaa; margin-top: 3px; }
     .tool-row { display: flex; gap: 7px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
@@ -145,7 +150,7 @@
       color: #eee; padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .tool-pill.active { background: rgba(255,0,85,0.25); border-color: #FF0055; color: #ff85ae; }
-    .controls-row { display: flex; justify-content: space-around; align-items: center; margin: 12px 0 16px; }
+    .controls-row { display: flex; justify-content: space-around; align-items: center; margin: 10px 0 14px; }
     .play-big {
       width: 60px; height: 60px; border-radius: 50%; background: #FF0055; border: none;
       color: #fff; font-size: 23px; display: grid; place-items: center; cursor: pointer;
@@ -183,7 +188,7 @@
   <header class="topbar">
     <div class="brand"><span class="brand-icon">▶</span><span>VIBE Music</span></div>
     <div style="display:flex;gap:8px;">
-      <button class="icon-btn" onclick="reloadHomeFresh()" title="Acak Ulang Mood Ini">↻</button>
+      <button class="icon-btn" onclick="reloadHomeFresh()" title="Acak Ulang">↻</button>
       <button class="icon-btn" onclick="switchTab('search')" title="Cari">🔍</button>
     </div>
   </header>
@@ -228,6 +233,7 @@
     </div>
     <button class="icon-btn" id="miniPlayBtn" onclick="togglePlay()">▶</button>
     <button class="icon-btn" onclick="playNext()">⏭</button>
+    <div class="mini-prog-track"><div class="mini-prog-fill" id="miniProgFill"></div></div>
   </div>
 
   <nav class="bottom-nav">
@@ -239,15 +245,16 @@
   <div class="full-player" id="fullPlayer">
     <div class="fp-top">
       <button class="icon-btn" onclick="closeFullPlayer()">⌄</button>
-      <span style="font-size:12px;font-weight:700;color:#bbb;">SEDANG DIPUTAR</span>
+      <span style="font-size:12px;font-weight:700;color:#bbb;">VIBE UNLOCKER PRO</span>
       <button class="icon-btn" id="fpLikeBtn" onclick="toggleLikeCurrent()">🤍</button>
     </div>
     <img id="fpArt" class="fp-art" src="" alt="" />
+    <canvas id="vizCanvas" class="viz-canvas" width="270" height="26"></canvas>
     <div class="fp-badge" id="streamBadge">SIAP MEMUTAR</div>
     <div class="fp-info">
       <div style="min-width:0;">
         <div class="fp-title" id="fpTitle">-</div>
-        <div class="fp-artist" id="fpArtist">-</div>
+        <div class="fp-artist" id="fpArtist" onclick="openArtistRadio()">-</div>
       </div>
     </div>
 
@@ -285,6 +292,8 @@
   </div>
   <script>
     const FALLBACK_COVER = "https://cdn-icons-png.flaticon.com/512/3844/3844724.png";
+    const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
     const MOOD_MAP = {
       random: ["Sabrina Carpenter Billie Eilish 2026", "Bruno Mars Lady Gaga ROSÉ APT", "Tulus Bernadya Mahalini Juicy Luicy", "Daniel Caesar Frank Ocean SZA NIKI"],
       senang: ["Sabrina Carpenter Espresso Dua Lipa", "Bruno Mars Uptown Funk", "Tulus Hati-Hati di Jalan RAN"],
@@ -317,6 +326,8 @@
     let searchCache = [];
     let ytPlayer = null;
     let ytReady = false;
+    let audioUnlocked = false;
+    let liveInvHosts = ["https://inv.nadeko.net", "https://invidious.nerdvpn.de", "https://inv.thepixora.com"];
 
     const bgAudio = document.getElementById("bgAudio");
 
@@ -350,6 +361,18 @@
         throw e;
       }
     }
+
+    // Muat daftar instance Invidious aktif 2026 di latar belakang
+    (async () => {
+      try {
+        const r = await fetchWithTimeout("https://api.invidious.io/instances.json?sort_by=health", 3500);
+        if (r.ok) {
+          const list = await r.json();
+          const healthy = list.filter(x => x[1]?.api && x[1]?.uri?.startsWith("https://")).slice(0, 5).map(x => x[1].uri);
+          if (healthy.length) liveInvHosts = healthy;
+        }
+      } catch {}
+    })();
 
     async function fetchCatalog(query, limit = 20) {
       try {
@@ -526,13 +549,60 @@
         playQueueIndex(pos);
       }
     }
+
+    function openArtistRadio() {
+      const cur = queue[currentIndex];
+      if (!cur || !cur.artist) return;
+      const mainArtist = cur.artist.split(",")[0].trim();
+      closeFullPlayer();
+      switchTab("search");
+      const inp = document.getElementById("searchInput");
+      inp.value = mainArtist;
+      executeSearch(mainArtist);
+    }
+    // Ambient Color Glow berdasarkan judul/sampul lagu
+    const AMBIENT_PALETTES = ["#361022", "#12243b", "#2d143d", "#381b10", "#0f2e28", "#3b0f1c", "#1c1c3b"];
+    function updateAmbientTheme(title) {
+      let hash = 0;
+      for (let i = 0; i < (title || "").length; i++) hash = title.charCodeAt(i) + ((hash << 5) - hash);
+      const col = AMBIENT_PALETTES[Math.abs(hash) % AMBIENT_PALETTES.length];
+      document.documentElement.style.setProperty("--ambient", col);
+    }
+
+    // Live Spectrum Visualizer
+    const vizCanvas = document.getElementById("vizCanvas");
+    const vizCtx = vizCanvas ? vizCanvas.getContext("2d") : null;
+    let vizPhase = 0;
+    function drawVisualizer() {
+      requestAnimationFrame(drawVisualizer);
+      if (!vizCtx || document.getElementById("fullPlayer").style.display !== "flex") return;
+      const w = vizCanvas.width, h = vizCanvas.height;
+      vizCtx.clearRect(0, 0, w, h);
+      const bars = 28;
+      const gap = w / bars;
+      vizPhase += isPlaying ? 0.14 : 0.02;
+      for (let i = 0; i < bars; i++) {
+        const amp = isPlaying
+          ? (0.28 + 0.72 * Math.abs(Math.sin(vizPhase + i * 0.45) * Math.cos(vizPhase * 0.7 - i * 0.25)))
+          : 0.12;
+        const bh = Math.max(3, amp * (h - 2));
+        const x = i * gap + 2;
+        const y = (h - bh) / 2;
+        vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
+        vizCtx.beginPath();
+        vizCtx.roundRect(x, y, Math.max(3, gap - 4), bh, 3);
+        vizCtx.fill();
+      }
+    }
+    requestAnimationFrame(drawVisualizer);
+
     async function findFullAudioList(track, vid) {
       const q = `${track.title} ${track.artist}`.trim();
       const found = [];
 
       const tasks = [
         (async () => {
-          const r = await fetchWithTimeout(`https://saavn.dev/api/search/songs?query=${encodeURIComponent(q)}&limit=4`, 3400);
+          const r = await fetchWithTimeout(`https://saavn.sumit.co/api/search/songs?query=${encodeURIComponent(q)}&limit=4`, 3200);
           const d = await r.json();
           const tLow = track.title.toLowerCase();
           const hit = (d.data?.results || []).find(x => (x.duration || 0) >= 60 && (x.name?.toLowerCase().includes(tLow.slice(0, 4)) || tLow.includes((x.name || "").toLowerCase().slice(0, 4))));
@@ -540,7 +610,7 @@
           if (dls.length) found.push({ url: dls[dls.length - 1].url, tag: "FULL 320KBPS • SAAVN" });
         })(),
         (async () => {
-          const r = await fetchWithTimeout(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=5`, 3400);
+          const r = await fetchWithTimeout(`https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(q)}&limit=5`, 3200);
           const d = await r.json();
           const tLow = track.title.toLowerCase();
           const hit = (d.data || []).find(x => x.id && (x.duration || 0) >= 60 && (x.title.toLowerCase().includes(tLow.slice(0, 4)) || tLow.includes(x.title.toLowerCase().slice(0, 4))));
@@ -550,18 +620,17 @@
 
       if (vid && vid.length === 11) {
         const piped = ["https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee"];
-        const inv = ["https://inv.nadeko.net", "https://yt.artemislena.eu", "https://invidious.nerdvpn.de"];
         for (const h of piped) {
           tasks.push((async () => {
-            const r = await fetchWithTimeout(`${h}/streams/${vid}`, 3400);
+            const r = await fetchWithTimeout(`${h}/streams/${vid}`, 3200);
             const d = await r.json();
             const st = (d.audioStreams || []).filter(s => s.url);
             if (st[0]?.url) found.push({ url: st[0].url, tag: "FULL AUDIO • HI-FI" });
           })());
         }
-        for (const h of inv) {
+        for (const h of liveInvHosts.slice(0, 3)) {
           tasks.push((async () => {
-            const r = await fetchWithTimeout(`${h}/api/v1/videos/${vid}`, 3400);
+            const r = await fetchWithTimeout(`${h}/api/v1/videos/${vid}`, 3200);
             const d = await r.json();
             const fm = (d.adaptiveFormats || []).filter(f => f.url && (f.type?.includes("audio/mp4") || f.type?.includes("audio/webm")));
             if (fm[0]?.url) found.push({ url: fm[0].url, tag: "FULL AUDIO • STREAM" });
@@ -591,11 +660,34 @@
       return false;
     }
 
+    function playNextAltYoutubeId(track, token) {
+      if (token !== playToken) return false;
+      if (!ytReady || !ytPlayer) return false;
+      if (!track.altVideoIds || track.altVideoIds.length === 0) return false;
+      const nextVid = track.altVideoIds.shift();
+      if (!nextVid || nextVid.length !== 11) return playNextAltYoutubeId(track, token);
+      activeEngine = "yt";
+      document.getElementById("streamBadge").textContent = "UNLOCKED FULL • YT ENGINE";
+      ytPlayer.loadVideoById(nextVid);
+      ytPlayer.playVideo();
+      isPlaying = true;
+      updatePlayBtns();
+      return true;
+    }
+
     async function playQueueIndex(idx) {
       if (idx < 0 || idx >= queue.length) return;
       const token = ++playToken;
       currentIndex = idx;
       const track = queue[idx];
+
+      // Sinkron pancing izin autoplay Chrome Android tepat saat jari menyentuh layar
+      if (!audioUnlocked) {
+        try {
+          bgAudio.src = SILENT_WAV;
+          bgAudio.play().then(() => { audioUnlocked = true; }).catch(() => {});
+        } catch {}
+      }
 
       document.getElementById("miniPlayer").style.display = "flex";
       document.getElementById("miniCover").src = track.cover;
@@ -605,9 +697,11 @@
       document.getElementById("fpTitle").textContent = track.title;
       document.getElementById("fpArtist").textContent = track.artist;
       document.getElementById("seekBar").value = 0;
+      document.getElementById("miniProgFill").style.width = "0%";
       document.getElementById("curTime").textContent = "0:00";
       document.getElementById("totTime").textContent = track.duration || "0:00";
-      document.getElementById("streamBadge").textContent = "MENCARI AUDIO FULL...";
+      document.getElementById("streamBadge").textContent = "UNLOCKING FULL AUDIO...";
+      updateAmbientTheme(track.title);
       updateLikeBtn();
       syncMediaSession(track);
       saveRecent(track);
@@ -616,6 +710,8 @@
       if (ytReady && ytPlayer?.stopVideo) { try { ytPlayer.stopVideo(); } catch {} }
 
       track.streamPool = [];
+      track.altVideoIds = track.videoId && track.videoId.length === 11 ? [track.videoId] : [];
+
       if (track.directAudio) {
         track.streamPool.push({ url: track.directAudio, tag: "FULL TRACK • DIRECT" });
         if (await tryPlayNativeCandidate(track, token)) {
@@ -626,10 +722,15 @@
 
       let vid = track.videoId;
       try {
-        const r = await fetchWithTimeout(`/api/resolve?title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(track.artist)}&videoId=${encodeURIComponent(vid || "")}`, 4000);
+        const r = await fetchWithTimeout(`/api/resolve?title=${encodeURIComponent(track.title)}&artist=${encodeURIComponent(track.artist)}&videoId=${encodeURIComponent(vid || "")}`, 4200);
         if (r.ok) {
           const d = await r.json();
           if (d.videoId?.length === 11) { vid = d.videoId; track.videoId = vid; }
+          if (Array.isArray(d.altVideoIds)) {
+            for (const av of d.altVideoIds) {
+              if (av && av.length === 11 && !track.altVideoIds.includes(av)) track.altVideoIds.push(av);
+            }
+          }
           if (Array.isArray(d.streams)) track.streamPool.push(...d.streams);
           else if (d.directAudio) track.streamPool.push({ url: d.directAudio, tag: "FULL TRACK • RESOLVED" });
         }
@@ -650,18 +751,12 @@
         return;
       }
 
-      if (vid && vid.length === 11 && ytReady && ytPlayer) {
-        activeEngine = "yt";
-        document.getElementById("streamBadge").textContent = "FULL SONG • YOUTUBE ENGINE";
-        ytPlayer.loadVideoById(vid);
-        ytPlayer.playVideo();
-        isPlaying = true;
-        updatePlayBtns();
+      if (playNextAltYoutubeId(track, token)) {
         loadLyricsAndRelated(track);
         return;
       }
 
-      document.getElementById("streamBadge").textContent = "TIDAK TERSEDIA • LANJUT";
+      document.getElementById("streamBadge").textContent = "MENCARI VERSI LAIN...";
       setTimeout(() => { if (token === playToken && currentIndex === idx) playNext(); }, 1000);
     }
 
@@ -672,14 +767,7 @@
       if (track?.streamPool?.length) {
         if (await tryPlayNativeCandidate(track, token)) return;
       }
-      if (track?.videoId?.length === 11 && ytReady && ytPlayer) {
-        activeEngine = "yt";
-        document.getElementById("streamBadge").textContent = "FULL SONG • YOUTUBE ENGINE";
-        ytPlayer.loadVideoById(track.videoId);
-        ytPlayer.playVideo();
-        isPlaying = true;
-        updatePlayBtns();
-      }
+      if (track) playNextAltYoutubeId(track, token);
     });
 
     function togglePlay() {
@@ -742,7 +830,9 @@
     bgAudio.addEventListener("ended", () => playNext());
     bgAudio.addEventListener("timeupdate", () => {
       if (!bgAudio.duration) return;
-      document.getElementById("seekBar").value = (bgAudio.currentTime / bgAudio.duration) * 100;
+      const pct = (bgAudio.currentTime / bgAudio.duration) * 100;
+      document.getElementById("seekBar").value = pct;
+      document.getElementById("miniProgFill").style.width = `${pct}%`;
       document.getElementById("curTime").textContent = fmtTime(bgAudio.currentTime);
       document.getElementById("totTime").textContent = fmtTime(bgAudio.duration);
     });
@@ -752,7 +842,9 @@
         const c = ytPlayer.getCurrentTime() || 0;
         const d = ytPlayer.getDuration() || 0;
         if (d > 0) {
-          document.getElementById("seekBar").value = (c / d) * 100;
+          const pct = (c / d) * 100;
+          document.getElementById("seekBar").value = pct;
+          document.getElementById("miniProgFill").style.width = `${pct}%`;
           document.getElementById("curTime").textContent = fmtTime(c);
           document.getElementById("totTime").textContent = fmtTime(d);
         }
@@ -942,7 +1034,8 @@
       }
     }
 
-    function playRelatedItem(i) {
+    function playRelatedItem(i) 
+{
       const item = relatedCache[i];
       if (!item) return;
       const pos = currentIndex >= 0 ? currentIndex + 1 : 0;
@@ -996,7 +1089,7 @@
       playQueueIndex(i);
     }
 
-    // === SLEEP TIMER LIVE COUNTDOWN, VIBE SPEED & SAFE EQUALIZER ===
+    // === SLEEP TIMER, VIBE SPEED & SAFE EQUALIZER ===
     const SLEEP_MINS = [0, 15, 30, 45, 60];
     let sleepStep = 0, sleepDeadline = 0, sleepTick = null;
     function cycleSleep() {
@@ -1112,6 +1205,7 @@
     function openFullPlayer() { document.getElementById("fullPlayer").style.display = "flex"; renderDrawer(); }
     function closeFullPlayer() { document.getElementById("fullPlayer").style.display = "none"; }
 
+    // YouTube Engine dengan Auto-Failover ke altVideoIds saat Error 101/150
     window.onYouTubeIframeAPIReady = function() {
       ytPlayer = new YT.Player("ytPlayerFrame", {
         height: "1", width: "1",
@@ -1123,6 +1217,14 @@
             if (e.data === 1) { isPlaying = true; updatePlayBtns(); }
             if (e.data === 2) { isPlaying = false; updatePlayBtns(); }
             if (e.data === 0) playNext();
+          },
+          onError: () => {
+            if (activeEngine !== "yt") return;
+            const track = queue[currentIndex];
+            if (!track || !playNextAltYoutubeId(track, playToken)) {
+              document.getElementById("streamBadge").textContent = "LAGU DIKUNCI • LANJUT";
+              setTimeout(() => playNext(), 900);
+            }
           }
         }
       });
