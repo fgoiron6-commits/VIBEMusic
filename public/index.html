@@ -1637,7 +1637,7 @@ requestAnimationFrame(drawVisualizer);
       loadMood(document.querySelector("#moodChips .chip.active"), "random");
     });
 // ==========================================
-// SUPER PATCH (THEME, MEDIA, VISUALIZER, RADAR)
+// SUPER PATCH CLEAN V3 (ANTI EROR)
 // ==========================================
 
 // 1. DYNAMIC THEME
@@ -1729,35 +1729,37 @@ if ("mediaSession" in navigator) {
   } catch (e) {}
 }
 
-// 3. VISUALIZER
-let vizPhase = 0;
-let audioCtx = null; let analyser = null; let dataArray = null;
+// 3. VISUALIZER (PAKE NAMA UNIK BIAR GAK BENTROK)
+let __vizPhase = 0; 
+let __audioCtx = null; let __analyser = null; let __dataArray = null;
+
 function initAudioAnalysis() {
-  if (audioCtx) return;
+  if (__audioCtx) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AudioCtx(); analyser = audioCtx.createAnalyser(); analyser.fftSize = 64;
-    const source = audioCtx.createMediaElementSource(bgAudio);
-    source.connect(analyser); analyser.connect(audioCtx.destination);
-    dataArray = new Uint8Array(analyser.frequencyBinCount);
-  } catch (e) { audioCtx = null; }
+    __audioCtx = new AudioCtx(); __analyser = __audioCtx.createAnalyser(); __analyser.fftSize = 64;
+    const source = __audioCtx.createMediaElementSource(bgAudio);
+    source.connect(__analyser); __analyser.connect(__audioCtx.destination);
+    __dataArray = new Uint8Array(__analyser.frequencyBinCount);
+  } catch (e) { __audioCtx = null; }
 }
+
 function drawVisualizer() {
   requestAnimationFrame(drawVisualizer);
-  if (!vizCanvas || !vizCtx) return;
+  if (typeof vizCanvas === 'undefined' || !vizCanvas || typeof vizCtx === 'undefined' || !vizCtx) return;
   const w = vizCanvas.width, h = vizCanvas.height;
   vizCtx.clearRect(0, 0, w, h);
   const bars = 28; const gap = w / bars; const barWidth = Math.max(3, gap - 4);
   let useRealData = false;
   try {
     if (typeof activeEngine !== "undefined" && activeEngine === "native" && !bgAudio.paused) {
-      if (!audioCtx) initAudioAnalysis();
-      if (analyser && dataArray) { analyser.getByteFrequencyData(dataArray); useRealData = dataArray.some(v => v > 0); }
+      if (!__audioCtx) initAudioAnalysis();
+      if (__analyser && __dataArray) { __analyser.getByteFrequencyData(__dataArray); useRealData = __dataArray.some(v => v > 0); }
     }
   } catch (err) { useRealData = false; }
   if (useRealData) {
     for (let i = 0; i < bars; i++) {
-      const val = dataArray[i] || 0; const bh = Math.max(3, (val / 255) * h);
+      const val = __dataArray[i] || 0; const bh = Math.max(3, (val / 255) * h);
       const x = i * gap + 2; const y = (h - bh) / 2;
       vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
       vizCtx.beginPath();
@@ -1765,9 +1767,9 @@ function drawVisualizer() {
       vizCtx.fill();
     }
   } else {
-    vizPhase += (typeof isPlaying !== "undefined" && isPlaying) ? 0.14 : 0.02;
+    __vizPhase += (typeof isPlaying !== "undefined" && isPlaying) ? 0.14 : 0.02;
     for (let i = 0; i < bars; i++) {
-      const amp = (typeof isPlaying !== "undefined" && isPlaying) ? (0.28 + 0.72 * Math.abs(Math.sin(vizPhase + i * 0.45) * Math.cos(vizPhase * 0.7 - i * 0.25))) : 0.12;
+      const amp = (typeof isPlaying !== "undefined" && isPlaying) ? (0.28 + 0.72 * Math.abs(Math.sin(__vizPhase + i * 0.45) * Math.cos(__vizPhase * 0.7 - i * 0.25))) : 0.12;
       const bh = Math.max(3, amp * (h - 2)); const x = i * gap + 2; const y = (h - bh) / 2;
       vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
       vizCtx.beginPath();
@@ -1776,15 +1778,16 @@ function drawVisualizer() {
     }
   }
 }
+// Jalankan visualizer
 requestAnimationFrame(drawVisualizer);
 
-// 4. RADAR
-let lastThemedTitle = "";
+// 4. RADAR (AUTO THEME & MEDIA)
+let __lastThemedTitle = "";
 setInterval(() => {
   if (typeof queue !== "undefined" && typeof currentIndex !== "undefined" && currentIndex >= 0) {
     const currentTrack = queue[currentIndex];
-    if (currentTrack && currentTrack.title && currentTrack.title !== lastThemedTitle) {
-      lastThemedTitle = currentTrack.title;
+    if (currentTrack && currentTrack.title && currentTrack.title !== __lastThemedTitle) {
+      __lastThemedTitle = currentTrack.title;
       applyDynamicTheme(currentTrack);
       updateMediaSession(currentTrack, typeof isPlaying !== "undefined" ? isPlaying : false);
     }
