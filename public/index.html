@@ -1595,6 +1595,189 @@ requestAnimationFrame(drawVisualizer);
       loadMood(document.querySelector("#moodChips .chip.active"), "random");
     });
 
+    (function(){
+'use strict';
+
+// ============ TOAST (pengganti alert) ============
+function toast(msg, type) {
+  type = type || 'info';
+  var c = document.getElementById('__toastC');
+  if (!c) {
+    c = document.createElement('div');
+    c.id = '__toastC';
+    c.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:999999;display:flex;flex-direction:column;gap:8px;pointer-events:none;align-items:center;max-width:90vw';
+    document.body.appendChild(c);
+  }
+  var colors = { info:'#6a8fc9', success:'#7fae7a', danger:'#c96464', warn:'#d4a656' };
+  var col = colors[type] || colors.info;
+  var t = document.createElement('div');
+  t.style.cssText = 'background:rgba(20,18,25,0.95);border:1px solid '+col+';color:'+col+';padding:9px 16px;border-radius:12px;font-size:13px;font-weight:600;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 8px 32px rgba(0,0,0,0.5);max-width:320px;text-align:center;animation:__tIn 0.25s ease';
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(function(){
+    t.style.animation = '__tOut 0.25s ease forwards';
+    setTimeout(function(){ t.remove(); }, 250);
+  }, 2200);
+}
+
+// ============ CSS (minimal, ~1KB) ============
+function injectCSS() {
+  if (document.getElementById('__pCss')) return;
+  var s = document.createElement('style');
+  s.id = '__pCss';
+  s.textContent = [
+    '@keyframes __tIn{from{opacity:0;transform:translateY(-10px) scale(.95)}to{opacity:1;transform:none}}',
+    '@keyframes __tOut{to{opacity:0;transform:translateY(-10px) scale(.95)}}',
+    '#miniPlayer.__play{border-color:var(--theme-primary)!important;box-shadow:0 10px 28px rgba(0,0,0,.72),0 0 24px var(--theme-glow)!important}',
+    '.__vol{display:flex;align-items:center;gap:10px;margin:8px 0 12px;padding:0 4px}',
+    '.__vol span{font-size:14px;opacity:.7}',
+    '.__volI{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,0.15);-webkit-appearance:none;appearance:none;outline:none;cursor:pointer}',
+    '.__volI::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--theme-primary,#FF0055);box-shadow:0 0 10px var(--theme-glow);cursor:pointer}',
+    '.__volI::-moz-range-thumb{width:14px;height:14px;border-radius:50%;border:none;background:var(--theme-primary,#FF0055);box-shadow:0 0 10px var(--theme-glow);cursor:pointer}',
+    '.__swipe{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:48px;color:var(--theme-primary,#FF0055);pointer-events:none;opacity:0;transition:opacity .15s ease;text-shadow:0 0 30px var(--theme-glow);z-index:9999}',
+    '.__swipe.__show{opacity:.9}',
+    '#fpArt{transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s ease}',
+    'body.__swipeR #fpArt{transform:translateX(40px) scale(.9);opacity:.5}',
+    'body.__swipeL #fpArt{transform:translateX(-40px) scale(.9);opacity:.5}'
+  ].join('');
+  document.head.appendChild(s);
+}
+
+// ============ HAPTIC ============
+function buzz(ms){ ms = ms || 12; try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+
+// ============ VOLUME SLIDER ============
+function addVolume() {
+  var target = document.querySelector('#fullPlayer .progress-wrap');
+  if (!target || document.getElementById('__volW')) return;
+  var wrap = document.createElement('div');
+  wrap.id = '__volW';
+  wrap.className = '__vol';
+  var v = (typeof bgAudio !== 'undefined' && bgAudio) ? Math.round(bgAudio.volume * 100) : 100;
+  wrap.innerHTML = '<span>🔊</span><input class="__volI" id="__volI" type="range" min="0" max="100" value="'+v+'">';
+  target.parentNode.insertBefore(wrap, target.nextSibling);
+  var input = wrap.querySelector('#__volI');
+  input.addEventListener('input', function(e){
+    var val = parseInt(e.target.value, 10) / 100;
+    if (typeof bgAudio !== 'undefined' && bgAudio) bgAudio.volume = val;
+    try { localStorage.setItem('vibe_volume', String(val)); } catch(err){}
+  });
+  try {
+    var saved = localStorage.getItem('vibe_volume');
+    if (saved !== null && typeof bgAudio !== 'undefined' && bgAudio) {
+      bgAudio.volume = parseFloat(saved);
+      input.value = Math.round(parseFloat(saved) * 100);
+    }
+  } catch(e){}
+}
+
+// ============ SWIPE ============
+function addSwipe() {
+  var el = document.getElementById('fpArt');
+  if (!el) return;
+  var x0 = 0, y0 = 0, t0 = 0, hint = null, lastDir = 0;
+  
+  function getHint() {
+    if (!hint) { hint = document.createElement('div'); hint.className = '__swipe'; document.body.appendChild(hint); }
+    return hint;
+  }
+  function reset() {
+    document.body.classList.remove('__swipeL', '__swipeR');
+    if (hint) hint.classList.remove('__show');
+    lastDir = 0;
+  }
+  
+  el.addEventListener('touchstart', function(e){
+    var t = e.touches[0];
+    x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+  }, { passive: true });
+  
+  el.addEventListener('touchmove', function(e){
+    var t = e.touches[0];
+    var dx = t.clientX - x0, dy = t.clientY - y0;
+    var dir = (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) ? (dx > 0 ? 1 : -1) : 0;
+    if (dir === lastDir) return;
+    lastDir = dir;
+    if (dir) {
+      var h = getHint();
+      h.textContent = dir > 0 ? '⏮' : '⏭';
+      h.classList.add('__show');
+      document.body.classList.toggle('__swipeR', dir > 0);
+      document.body.classList.toggle('__swipeL', dir < 0);
+    } else {
+      reset();
+    }
+  }, { passive: true });
+  
+  el.addEventListener('touchend', function(e){
+    var t = e.changedTouches[0];
+    var dx = t.clientX - x0, dy = t.clientY - y0;
+    var dt = Date.now() - t0;
+    reset();
+    if (dt < 600 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      buzz(15);
+      if (dx > 0) {
+        if (typeof playPrev === 'function') playPrev();
+        toast('⏮ Sebelumnya', 'info');
+      } else {
+        if (typeof playNext === 'function') playNext();
+        toast('⏭ Berikutnya', 'info');
+      }
+    }
+  }, { passive: true });
+}
+
+// ============ KEYBOARD ============
+function addKeys() {
+  document.addEventListener('keydown', function(e){
+    if (e.target && e.target.tagName && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    var k = e.key;
+    if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); if (typeof togglePlay === 'function') togglePlay(); }
+    else if (k === 'ArrowRight') { e.preventDefault(); if (bgAudio && bgAudio.duration) bgAudio.currentTime = Math.min(bgAudio.duration, bgAudio.currentTime + 5); }
+    else if (k === 'ArrowLeft')  { e.preventDefault(); if (bgAudio && bgAudio.duration) bgAudio.currentTime = Math.max(0, bgAudio.currentTime - 5); }
+    else if (k === 'ArrowUp')    { e.preventDefault(); if (bgAudio) bgAudio.volume = Math.min(1, bgAudio.volume + 0.05); }
+    else if (k === 'ArrowDown')  { e.preventDefault(); if (bgAudio) bgAudio.volume = Math.max(0, bgAudio.volume - 0.05); }
+    else if (k === 'n' || k === 'N') { if (typeof playNext === 'function') playNext(); }
+    else if (k === 'p' || k === 'P') { if (typeof playPrev === 'function') playPrev(); }
+    else if (k === 'f' || k === 'F') { if (typeof openFullPlayer === 'function') openFullPlayer(); }
+    else if (k === 'Escape') { if (typeof closeFullPlayer === 'function') closeFullPlayer(); }
+  });
+}
+
+// ============ PLAYING GLOW (event-based, no polling) ============
+function addPlayingGlow() {
+  if (typeof bgAudio === 'undefined' || !bgAudio) return;
+  var m = document.getElementById('miniPlayer');
+  if (!m) return;
+  bgAudio.addEventListener('play', function(){ m.classList.add('__play'); });
+  bgAudio.addEventListener('pause', function(){ m.classList.remove('__play'); });
+  bgAudio.addEventListener('ended', function(){ m.classList.remove('__play'); });
+}
+
+// ============ PATCH ALERT ============
+function patchAlert() {
+  var orig = window.alert;
+  window.alert = function(msg) {
+    try { toast(String(msg), 'warn'); } catch(e) { orig.call(window, msg); }
+  };
+}
+
+// ============ BOOT ============
+function boot() {
+  injectCSS();
+  patchAlert();
+  addVolume();
+  addSwipe();
+  addKeys();
+  addPlayingGlow();
+  setTimeout(function(){ toast('✨ Siap', 'success'); }, 1200);
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+
+})();
+    
   </script>
 </body>
 </html>
