@@ -1452,6 +1452,117 @@ input[type="range"] {
       document.getElementById("shufBtn").style.color = "#FF0055";
       loadMood(document.querySelector("#moodChips .chip.active"), "random");
     });
+    /* ============================================
+   DYNAMIC THEME ENGINE — patch v1
+   ============================================ */
+
+const __themeCache = new Map();
+let __themeToken = 0;
+
+// ambil warna dominan dari cover via canvas
+function __extractDominantColor(url) {
+  if (!url) return Promise.resolve(null);
+  if (__themeCache.has(url)) return Promise.resolve(__themeCache.get(url));
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous"; // butuh CORS dari server cover
+    img.onload = () => {
+      try {
+        const size = 48;
+        const c = document.createElement("canvas");
+        c.width = c.height = size;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, size, size);
+        const data = ctx.getImageData(0, 0, size, size).data;
+
+        let r = 0, g = 0, b = 0, count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const rr = data[i], gg = data[i + 1], bb = data[i + 2], aa = data[i + 3];
+          if (aa < 128) continue;
+          const mx = Math.max(rr, gg, bb);
+          const mn = Math.min(rr, gg, bb);
+          const sat = mx === 0 ? 0 : (mx - mn) / mx;
+          // skip abu-abu, hitam pekat, putih
+          if (sat < 0.18) continue;
+          if (mx < 40 || mx > 235) continue;
+          r += rr; g += gg; b += bb; count++;
+        }
+
+        if (!count) { resolve(null); return; }
+        const out = {
+          r: Math.round(r / count),
+          g: Math.round(g / count),
+          b: Math.round(b / count)
+        };
+        __themeCache.set(url, out);
+        resolve(out);
+      } catch (e) {
+        // canvas tainted — CORS gak dibuka server
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+function __rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h, s, l = (mx + mn) / 2;
+  if (mx === mn) { h = s = 0; }
+  else {
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    switch (mx) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h /= 6;
+  }
+  return { h: h * 360, s: s * 100, l: l * 100 };
+}
+
+// fallback: warna deterministik dari judul (kalau CORS diblokir)
+function __hashHue(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+  return Math.abs(hash) % 360;
+}
+
+async function applyDynamicTheme(track) {
+  if (!track) return;
+  const myToken = ++__themeToken;
+  const root = document.documentElement;
+
+  let hue = null, sat = 65, lit = 60;
+
+  const cover = track.cover || track.artwork || track.image || track.thumbnail;
+  if (cover) {
+    const rgb = await __extractDominantColor(cover);
+    if (myToken !== __themeToken) return; // user ganti lagu lebih cepat
+    if (rgb) {
+      const hsl = __rgbToHsl(rgb.r, rgb.g, rgb.b);
+      hue = Math.round(hsl.h);
+      sat = Math.round(Math.max(50, Math.min(85, hsl.s)));
+      lit = Math.round(Math.max(52, Math.min(70, hsl.l)));
+    }
+  }
+
+  if (hue === null) {
+    hue = __hashHue((track.title || "") + "|" + (track.artist || ""));
+    sat = 68; lit = 62;
+  }
+
+  root.style.setProperty("--theme-h", hue);
+  root.style.setProperty("--theme-s", sat + "%");
+  root.style.setProperty("--theme-primary", `hsl(${hue} ${sat}% ${lit}%)`);
+  root.style.setProperty("--theme-glow", `hsl(${hue} ${Math.min(92, sat + 12)}% ${lit}% / 0.42)`);
+  root.style.setProperty("--theme-bg-1", `hsl(${hue} 35% 6%)`);
+  root.style.setProperty("--theme-bg-2", `hsl(${hue} 44% 13%)`);
+}
   </script>
 </body>
 </html>
