@@ -182,6 +182,221 @@
     }
     .sync-line.active::before { content: "●"; color: #FF2A70; margin-right: 8px; font-size: 12px; vertical-align: middle; }
     .lyrics-text { white-space: pre-line; font-size: 14px; line-height: 1.65; color: #e2e2e2; text-align: center; padding: 10px; }
+    /* ============================================
+   GLASSMORPHISM + DYNAMIC THEME — patch v1
+   ============================================ */
+
+:root {
+  --theme-h: 240;
+  --theme-s: 65%;
+  --theme-primary: hsl(var(--theme-h) var(--theme-s) 62%);
+  --theme-glow: hsl(var(--theme-h) 80% 60% / 0.4);
+  --theme-bg-1: hsl(var(--theme-h) 35% 6%);
+  --theme-bg-2: hsl(var(--theme-h) 42% 12%);
+  --glass-bg: rgba(255, 255, 255, 0.055);
+  --glass-bg-strong: rgba(255, 255, 255, 0.09);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-blur: 22px;
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.28),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* base background — akan di-override oleh theme */
+body {
+  background: radial-gradient(ellipse at 50% 0%, var(--theme-bg-2), var(--theme-bg-1) 72%) !important;
+  background-attachment: fixed !important;
+  transition: background 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* animated mesh di belakang */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -30%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 25% 30%, var(--theme-glow), transparent 42%),
+    radial-gradient(circle at 78% 68%, hsl(var(--theme-h) 70% 48% / 0.22), transparent 48%),
+    radial-gradient(circle at 60% 15%, hsl(calc(var(--theme-h) + 60) 65% 55% / 0.14), transparent 45%);
+  filter: blur(70px);
+  animation: meshDrift 22s ease-in-out infinite;
+  transition: background 0.9s ease;
+}
+@keyframes meshDrift {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(2.5%, -1.5%) scale(1.08); }
+  66%      { transform: translate(-1.8%, 1.2%) scale(1.04); }
+}
+
+/* noise grain halus buat tekstur premium */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+/* ========== PANEL KACA ========== */
+
+/* mini player */
+#miniPlayer,
+.mini-player,
+.player-bar {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--glass-shadow) !important;
+  transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* full player */
+#fullPlayer,
+.full-player {
+  background: rgba(10, 8, 16, 0.55) !important;
+  backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  transition: background 0.9s ease;
+}
+
+/* panel info dalam full player */
+#fullPlayer .fp-inner,
+#fullPlayer .player-content,
+#fullPlayer > div {
+  background: transparent;
+}
+
+/* bottom nav */
+.bottom-nav,
+nav.bottom-nav {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  border-top: 1px solid var(--glass-border) !important;
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.22);
+}
+
+/* kartu lagu / queue item */
+.card,
+.song-card,
+.queue-item,
+.related-item,
+.library-item {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 14px !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card:hover,
+.song-card:hover,
+.queue-item:hover,
+.related-item:hover {
+  background: var(--glass-bg-strong) !important;
+  border-color: var(--theme-primary) !important;
+  box-shadow: 0 8px 24px var(--theme-glow);
+  transform: translateY(-2px);
+}
+
+/* chip mood */
+.mood-chip,
+.chip,
+.mood-btn {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 999px !important;
+  transition: all 0.22s ease;
+}
+.mood-chip:hover,
+.chip:hover,
+.mood-btn:hover {
+  background: var(--glass-bg-strong) !important;
+  border-color: var(--theme-primary) !important;
+  box-shadow: 0 0 20px var(--theme-glow);
+}
+.mood-chip.active,
+.chip.active,
+.mood-btn.active {
+  background: var(--theme-primary) !important;
+  color: #0a0908 !important;
+  border-color: transparent !important;
+  box-shadow: 0 0 24px var(--theme-glow);
+}
+
+/* tombol utama — accent glow */
+button,
+.btn {
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+button:hover:not(:disabled),
+.btn:hover:not(:disabled) {
+  box-shadow: 0 0 22px var(--theme-glow);
+}
+
+/* play button bulat */
+#miniPlayBtn,
+#fpPlayBtn,
+.play-btn,
+.play-button {
+  background: var(--theme-primary) !important;
+  color: #0a0908 !important;
+  border: none !important;
+  box-shadow: 0 4px 20px var(--theme-glow) !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#miniPlayBtn:hover,
+#fpPlayBtn:hover,
+.play-btn:hover,
+.play-button:hover {
+  transform: scale(1.06);
+  box-shadow: 0 6px 28px var(--theme-glow) !important;
+}
+
+/* progress bar */
+#seekBar,
+.seek-bar,
+input[type="range"] {
+  accent-color: var(--theme-primary);
+}
+#miniProgFill,
+.progress-fill {
+  background: var(--theme-primary) !important;
+  box-shadow: 0 0 10px var(--theme-glow);
+  transition: width 0.1s linear, background 0.9s ease;
+}
+
+/* stream badge */
+#streamBadge,
+.stream-badge {
+  background: var(--glass-bg-strong) !important;
+  border: 1px solid var(--glass-border) !important;
+  color: var(--theme-primary) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.7em;
+  letter-spacing: 0.08em;
+  transition: all 0.4s ease;
+}
+
+/* nav item aktif */
+.nav-item.active,
+.bottom-nav .nav-item.active {
+  color: var(--theme-primary) !important;
+  text-shadow: 0 0 12px var(--theme-glow);
+                            }
   </style>
 </head>
 <body>
