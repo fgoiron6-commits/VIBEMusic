@@ -876,7 +876,7 @@ function initAudioAnalysis() {
     audioCtx = null;
   }
 }
-
+let vizPhase = 0;
 function drawVisualizer() {
   requestAnimationFrame(drawVisualizer);
   
@@ -1636,118 +1636,149 @@ requestAnimationFrame(drawVisualizer);
       document.getElementById("shufBtn").style.color = "#FF0055";
       loadMood(document.querySelector("#moodChips .chip.active"), "random");
     });
-    /* ============================================
-   DYNAMIC THEME ENGINE — patch v1
-   ============================================ */
+// ==========================================
+// SUPER PATCH (THEME, MEDIA, VISUALIZER, RADAR)
+// ==========================================
 
+// 1. DYNAMIC THEME
 const __themeCache = new Map();
 let __themeToken = 0;
-
-// ambil warna dominan dari cover via canvas
 function __extractDominantColor(url) {
   if (!url) return Promise.resolve(null);
   if (__themeCache.has(url)) return Promise.resolve(__themeCache.get(url));
-
   return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous"; // butuh CORS dari server cover
+    const img = new Image(); img.crossOrigin = "anonymous";
     img.onload = () => {
       try {
-        const size = 48;
-        const c = document.createElement("canvas");
-        c.width = c.height = size;
-        const ctx = c.getContext("2d", { willReadFrequently: true });
+        const size = 48; const c = document.createElement("canvas");
+        c.width = c.height = size; const ctx = c.getContext("2d", { willReadFrequently: true });
         ctx.drawImage(img, 0, 0, size, size);
         const data = ctx.getImageData(0, 0, size, size).data;
-
         let r = 0, g = 0, b = 0, count = 0;
         for (let i = 0; i < data.length; i += 4) {
           const rr = data[i], gg = data[i + 1], bb = data[i + 2], aa = data[i + 3];
           if (aa < 128) continue;
-          const mx = Math.max(rr, gg, bb);
-          const mn = Math.min(rr, gg, bb);
-          const sat = mx === 0 ? 0 : (mx - mn) / mx;
-          // skip abu-abu, hitam pekat, putih
-          if (sat < 0.18) continue;
-          if (mx < 40 || mx > 235) continue;
+          const mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb);
+          if (mx === 0 || (mx - mn) / mx < 0.18 || mx < 40 || mx > 235) continue;
           r += rr; g += gg; b += bb; count++;
         }
-
         if (!count) { resolve(null); return; }
-        const out = {
-          r: Math.round(r / count),
-          g: Math.round(g / count),
-          b: Math.round(b / count)
-        };
-        __themeCache.set(url, out);
-        resolve(out);
-      } catch (e) {
-        // canvas tainted — CORS gak dibuka server
-        resolve(null);
-      }
+        const out = { r: Math.round(r/count), g: Math.round(g/count), b: Math.round(b/count) };
+        __themeCache.set(url, out); resolve(out);
+      } catch (e) { resolve(null); }
     };
-    img.onerror = () => resolve(null);
-    img.src = url;
+    img.onerror = () => resolve(null); img.src = url;
   });
 }
-
 function __rgbToHsl(r, g, b) {
   r /= 255; g /= 255; b /= 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
   let h, s, l = (mx + mn) / 2;
-  if (mx === mn) { h = s = 0; }
-  else {
-    const d = mx - mn;
-    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  if (mx === mn) { h = s = 0; } else {
+    const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
     switch (mx) {
       case r: h = (g - b) / d + (g < b ? 6 : 0); break;
       case g: h = (b - r) / d + 2; break;
       case b: h = (r - g) / d + 4; break;
-    }
-    h /= 6;
+    } h /= 6;
   }
   return { h: h * 360, s: s * 100, l: l * 100 };
 }
-
-// fallback: warna deterministik dari judul (kalau CORS diblokir)
 function __hashHue(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+  let hash = 0; for (let i = 0; i < str.length; i++) hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
   return Math.abs(hash) % 360;
 }
-
 async function applyDynamicTheme(track) {
   if (!track) return;
-  const myToken = ++__themeToken;
-  const root = document.documentElement;
-
+  const myToken = ++__themeToken; const root = document.documentElement;
   let hue = null, sat = 65, lit = 60;
-
   const cover = track.cover || track.artwork || track.image || track.thumbnail;
   if (cover) {
     const rgb = await __extractDominantColor(cover);
-    if (myToken !== __themeToken) return; // user ganti lagu lebih cepat
+    if (myToken !== __themeToken) return;
     if (rgb) {
       const hsl = __rgbToHsl(rgb.r, rgb.g, rgb.b);
-      hue = Math.round(hsl.h);
-      sat = Math.round(Math.max(50, Math.min(85, hsl.s)));
-      lit = Math.round(Math.max(52, Math.min(70, hsl.l)));
+      hue = Math.round(hsl.h); sat = Math.round(Math.max(50, Math.min(85, hsl.s))); lit = Math.round(Math.max(52, Math.min(70, hsl.l)));
     }
   }
-
-  if (hue === null) {
-    hue = __hashHue((track.title || "") + "|" + (track.artist || ""));
-    sat = 68; lit = 62;
-  }
-
-  root.style.setProperty("--theme-h", hue);
-  root.style.setProperty("--theme-s", sat + "%");
+  if (hue === null) { hue = __hashHue((track.title || "") + "|" + (track.artist || "")); sat = 68; lit = 62; }
+  root.style.setProperty("--theme-h", hue); root.style.setProperty("--theme-s", sat + "%");
   root.style.setProperty("--theme-primary", `hsl(${hue} ${sat}% ${lit}%)`);
   root.style.setProperty("--theme-glow", `hsl(${hue} ${Math.min(92, sat + 12)}% ${lit}% / 0.42)`);
-  root.style.setProperty("--theme-bg-1", `hsl(${hue} 35% 6%)`);
-  root.style.setProperty("--theme-bg-2", `hsl(${hue} 44% 13%)`);
+  root.style.setProperty("--theme-bg-1", `hsl(${hue} 35% 6%)`); root.style.setProperty("--theme-bg-2", `hsl(${hue} 44% 13%)`);
 }
-    // --- RADAR OTOMATIS GANTI WARNA ---
+
+// 2. MEDIA SESSION
+function updateMediaSession(track, playing) {
+  if ("mediaSession" in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title || "Unknown", artist: track.artist || "Unknown",
+        artwork: [{ src: track.cover || "", sizes: "512x512", type: "image/jpeg" }]
+      });
+      navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+    } catch (e) {}
+  }
+}
+if ("mediaSession" in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler("play", () => togglePlay());
+    navigator.mediaSession.setActionHandler("pause", () => togglePlay());
+    navigator.mediaSession.setActionHandler("nexttrack", () => playNext());
+    navigator.mediaSession.setActionHandler("previoustrack", () => playPrev());
+  } catch (e) {}
+}
+
+// 3. VISUALIZER
+let vizPhase = 0;
+let audioCtx = null; let analyser = null; let dataArray = null;
+function initAudioAnalysis() {
+  if (audioCtx) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioCtx(); analyser = audioCtx.createAnalyser(); analyser.fftSize = 64;
+    const source = audioCtx.createMediaElementSource(bgAudio);
+    source.connect(analyser); analyser.connect(audioCtx.destination);
+    dataArray = new Uint8Array(analyser.frequencyBinCount);
+  } catch (e) { audioCtx = null; }
+}
+function drawVisualizer() {
+  requestAnimationFrame(drawVisualizer);
+  if (!vizCanvas || !vizCtx) return;
+  const w = vizCanvas.width, h = vizCanvas.height;
+  vizCtx.clearRect(0, 0, w, h);
+  const bars = 28; const gap = w / bars; const barWidth = Math.max(3, gap - 4);
+  let useRealData = false;
+  try {
+    if (typeof activeEngine !== "undefined" && activeEngine === "native" && !bgAudio.paused) {
+      if (!audioCtx) initAudioAnalysis();
+      if (analyser && dataArray) { analyser.getByteFrequencyData(dataArray); useRealData = dataArray.some(v => v > 0); }
+    }
+  } catch (err) { useRealData = false; }
+  if (useRealData) {
+    for (let i = 0; i < bars; i++) {
+      const val = dataArray[i] || 0; const bh = Math.max(3, (val / 255) * h);
+      const x = i * gap + 2; const y = (h - bh) / 2;
+      vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
+      vizCtx.beginPath();
+      if (vizCtx.roundRect) vizCtx.roundRect(x, y, barWidth, bh, 3); else vizCtx.rect(x, y, barWidth, bh);
+      vizCtx.fill();
+    }
+  } else {
+    vizPhase += (typeof isPlaying !== "undefined" && isPlaying) ? 0.14 : 0.02;
+    for (let i = 0; i < bars; i++) {
+      const amp = (typeof isPlaying !== "undefined" && isPlaying) ? (0.28 + 0.72 * Math.abs(Math.sin(vizPhase + i * 0.45) * Math.cos(vizPhase * 0.7 - i * 0.25))) : 0.12;
+      const bh = Math.max(3, amp * (h - 2)); const x = i * gap + 2; const y = (h - bh) / 2;
+      vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
+      vizCtx.beginPath();
+      if (vizCtx.roundRect) vizCtx.roundRect(x, y, barWidth, bh, 3); else vizCtx.rect(x, y, barWidth, bh);
+      vizCtx.fill();
+    }
+  }
+}
+requestAnimationFrame(drawVisualizer);
+
+// 4. RADAR
 let lastThemedTitle = "";
 setInterval(() => {
   if (typeof queue !== "undefined" && typeof currentIndex !== "undefined" && currentIndex >= 0) {
@@ -1755,67 +1786,10 @@ setInterval(() => {
     if (currentTrack && currentTrack.title && currentTrack.title !== lastThemedTitle) {
       lastThemedTitle = currentTrack.title;
       applyDynamicTheme(currentTrack);
-      updateMediaSession(currentTrack, isPlaying);
+      updateMediaSession(currentTrack, typeof isPlaying !== "undefined" ? isPlaying : false);
     }
   }
 }, 1000);
-    // --- MEDIA SESSION API (LOCK SCREEN) ---
-function updateMediaSession(track, isPlaying) {
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title || "Unknown Title",
-      artist: track.artist || "Unknown Artist",
-      album: "VIBE Music",
-      artwork: [
-        { src: track.cover || FALLBACK_COVER, sizes: "512x512", type: "image/jpeg" }
-      ]
-    });
-    navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
-  }
-}
-
-// Tangkap tombol dari lock screen
-if ("mediaSession" in navigator) {
-  navigator.mediaSession.setActionHandler("play", () => togglePlay());
-  navigator.mediaSession.setActionHandler("pause", () => togglePlay());
-  navigator.mediaSession.setActionHandler("nexttrack", () => playNext());
-  navigator.mediaSession.setActionHandler("previoustrack", () => playPrev());
-}
-    // --- AMBIENT MODE LOGIC ---
-function toggleAmbientMode() {
-  document.body.classList.toggle("ambient-active");
-  
-  // Kalau masuk ambient mode, paksa layar jadi fullscreen
-  if (document.body.classList.contains("ambient-active")) {
-    if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-    openFullPlayer();
-  } else {
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    }
-  }
-}
-
-// --- TAP 2X DI VISUALIZER UNTUK AMBIENT MODE ---
-let lastTap = 0;
-document.getElementById("vizCanvas").addEventListener("click", (e) => {
-  const now = Date.now();
-  // Kalau di-tap 2x dalam waktu kurang dari 300ms
-  if (now - lastTap < 300) {
-    toggleAmbientMode();
-  }
-  lastTap = now;
-});
-
-// --- KELUAR DARI AMBIENT MODE DENGAN TAP DIMANA AJA ---
-document.getElementById("fullPlayer").addEventListener("click", (e) => {
-  // Kalau lagi di ambient mode & user nge-tap layar (bukan swipe/geser)
-  if (document.body.classList.contains("ambient-active")) {
-    toggleAmbientMode();
-  }
-});
   </script>
 </body>
 </html>
