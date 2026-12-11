@@ -788,29 +788,78 @@ input[type="range"] {
     const vizCanvas = document.getElementById("vizCanvas");
     const vizCtx = vizCanvas ? vizCanvas.getContext("2d") : null;
     let vizPhase = 0;
-    function drawVisualizer() {
-      requestAnimationFrame(drawVisualizer);
-      if (!vizCtx || document.getElementById("fullPlayer").style.display !== "flex") return;
-      const w = vizCanvas.width, h = vizCanvas.height;
-      vizCtx.clearRect(0, 0, w, h);
-      const bars = 28;
-      const gap = w / bars;
-      vizPhase += isPlaying ? 0.14 : 0.02;
-      for (let i = 0; i < bars; i++) {
-        const amp = isPlaying
-          ? (0.28 + 0.72 * Math.abs(Math.sin(vizPhase + i * 0.45) * Math.cos(vizPhase * 0.7 - i * 0.25)))
-          : 0.12;
-        const bh = Math.max(3, amp * (h - 2));
-        const x = i * gap + 2;
-        const y = (h - bh) / 2;
-        vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
-        vizCtx.beginPath();
-        vizCtx.roundRect(x, y, Math.max(3, gap - 4), bh, 3);
-        vizCtx.fill();
-      }
-    }
-    requestAnimationFrame(drawVisualizer);
+    // --- REACTIVE VISUALIZER ENGINE ---
+let audioCtx = null;
+let analyser = null;
+let dataArray = null;
 
+function initAudioAnalysis() {
+  if (audioCtx) return;
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContext();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 64; 
+    const source = audioCtx.createMediaElementSource(bgAudio);
+    source.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    dataArray = new Uint8Array(analyser.frequencyBinCount);
+  } catch (e) {
+    console.warn("Web Audio API diblokir/di-fallback:", e);
+  }
+}
+
+function drawVisualizer() {
+  requestAnimationFrame(drawVisualizer);
+  if (!vizCtx) return;
+
+  const w = vizCanvas.width, h = vizCanvas.height;
+  vizCtx.clearRect(0, 0, w, h);
+  const bars = 28;
+  const gap = w / bars;
+  const barWidth = Math.max(3, gap - 4);
+
+  let useRealData = false;
+  
+  // Coba ambil data audio asli (hanya jalan kalau lagu dari native audio, bukan YouTube)
+  if (activeEngine === "native" && !bgAudio.paused) {
+    if (!audioCtx) initAudioAnalysis();
+    if (analyser && dataArray) {
+      analyser.getByteFrequencyData(dataArray);
+      // Cek apakah datanya beneran ada (bukan 0 semua karena CORS)
+      useRealData = dataArray.some(v => v > 0);
+    }
+  }
+
+  if (useRealData) {
+    // GAMBAR VISUALIZER ASLI
+    for (let i = 0; i < bars; i++) {
+      const val = dataArray[i] || 0;
+      const bh = Math.max(3, (val / 255) * h);
+      const x = i * gap + 2;
+      const y = (h - bh) / 2;
+      vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
+      vizCtx.beginPath();
+      vizCtx.roundRect(x, y, barWidth, bh, 3);
+      vizCtx.fill();
+    }
+  } else {
+    // FALLBACK (Gelombang palsu kalau CORS diblokir atau lagu dari YouTube)
+    vizPhase += isPlaying ? 0.14 : 0.02;
+    for (let i = 0; i < bars; i++) {
+      const amp = isPlaying 
+        ? (0.28 + 0.72 * Math.abs(Math.sin(vizPhase + i * 0.45) * Math.cos(vizPhase * 0.7 - i * 0.25)))
+        : 0.12;
+      const bh = Math.max(3, amp * (h - 2));
+      const x = i * gap + 2;
+      const y = (h - bh) / 2;
+      vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
+      vizCtx.beginPath();
+      vizCtx.roundRect(x, y, barWidth, bh, 3);
+      vizCtx.fill();
+    }
+  }
+}
     async function findFullAudioList(track, vid) {
       const q = `${track.title} ${track.artist}`.trim();
       const found = [];
@@ -1571,9 +1620,32 @@ setInterval(() => {
     if (currentTrack && currentTrack.title && currentTrack.title !== lastThemedTitle) {
       lastThemedTitle = currentTrack.title;
       applyDynamicTheme(currentTrack);
+      updateMediaSession(currentTrack, isPlaying);
     }
   }
 }, 1000);
+    // --- MEDIA SESSION API (LOCK SCREEN) ---
+function updateMediaSession(track, isPlaying) {
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title || "Unknown Title",
+      artist: track.artist || "Unknown Artist",
+      album: "VIBE Music",
+      artwork: [
+        { src: track.cover || FALLBACK_COVER, sizes: "512x512", type: "image/jpeg" }
+      ]
+    });
+    navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+  }
+}
+
+// Tangkap tombol dari lock screen
+if ("mediaSession" in navigator) {
+  navigator.mediaSession.setActionHandler("play", () => togglePlay());
+  navigator.mediaSession.setActionHandler("pause", () => togglePlay());
+  navigator.mediaSession.setActionHandler("nexttrack", () => playNext());
+  navigator.mediaSession.setActionHandler("previoustrack", () => playPrev());
+}
   </script>
 </body>
 </html>
