@@ -449,6 +449,21 @@ body.ambient-active #fullPlayer .fp-artist {
   left: 20px !important;
   transition: opacity 0.4s ease;
 }
+    /* --- FIX VISUALIZER POSITION --- */
+#vizCanvas {
+  display: block !important;
+  width: 100% !important;
+  height: 80px !important; /* Sesuaikan tinggi sesuai selera */
+  margin: 15px 0 !important;
+  position: relative !important;
+  z-index: 10 !important;
+  pointer-events: none; /* Biar gak ngeblok tombol */
+}
+/* Kalau canvas-nya ada di dalam panel kaca full player, kasih background tipis */
+#fullPlayer #vizCanvas {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 12px;
+}
   </style>
 </head>
 <body>
@@ -840,7 +855,7 @@ body.ambient-active #fullPlayer .fp-artist {
     const vizCanvas = document.getElementById("vizCanvas");
     const vizCtx = vizCanvas ? vizCanvas.getContext("2d") : null;
     let vizPhase = 0;
-    // --- REACTIVE VISUALIZER ENGINE ---
+// --- REACTIVE VISUALIZER ENGINE (ANTI-CRASH) ---
 let audioCtx = null;
 let analyser = null;
 let dataArray = null;
@@ -857,12 +872,80 @@ function initAudioAnalysis() {
     analyser.connect(audioCtx.destination);
     dataArray = new Uint8Array(analyser.frequencyBinCount);
   } catch (e) {
-    console.warn("Web Audio API diblokir/di-fallback:", e);
+    console.warn("Web Audio API gagal (mungkin CORS):", e);
+    audioCtx = null;
   }
 }
 
 function drawVisualizer() {
   requestAnimationFrame(drawVisualizer);
+  
+  // Pastikan canvas ada
+  if (!vizCanvas || !vizCtx) return;
+
+  // Bersihkan canvas
+  const w = vizCanvas.width;
+  const h = vizCanvas.height;
+  vizCtx.clearRect(0, 0, w, h);
+  
+  const bars = 28;
+  const gap = w / bars;
+  const barWidth = Math.max(3, gap - 4);
+  
+  let useRealData = false;
+
+  // Coba ambil data asli (dibungkus try-catch biar gak matiin loop)
+  try {
+    if (typeof activeEngine !== "undefined" && activeEngine === "native" && !bgAudio.paused) {
+      if (!audioCtx) initAudioAnalysis();
+      if (analyser && dataArray) {
+        analyser.getByteFrequencyData(dataArray);
+        useRealData = dataArray.some(v => v > 0);
+      }
+    }
+  } catch (err) {
+    useRealData = false;
+  }
+
+  if (useRealData) {
+    // Gambar data asli
+    for (let i = 0; i < bars; i++) {
+      const val = dataArray[i] || 0;
+      const bh = Math.max(3, (val / 255) * h);
+      const x = i * gap + 2;
+      const y = (h - bh) / 2;
+      vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
+      vizCtx.beginPath();
+      if (vizCtx.roundRect) {
+        vizCtx.roundRect(x, y, barWidth, bh, 3);
+      } else {
+        vizCtx.rect(x, y, barWidth, bh); // fallback
+      }
+      vizCtx.fill();
+    }
+  } else {
+    // Fallback animasi gelombang (selalu jalan)
+    vizPhase += (typeof isPlaying !== "undefined" && isPlaying) ? 0.14 : 0.02;
+    for (let i = 0; i < bars; i++) {
+      const amp = (typeof isPlaying !== "undefined" && isPlaying)
+        ? (0.28 + 0.72 * Math.abs(Math.sin(vizPhase + i * 0.45) * Math.cos(vizPhase * 0.7 - i * 0.25)))
+        : 0.12;
+      const bh = Math.max(3, amp * (h - 2));
+      const x = i * gap + 2;
+      const y = (h - bh) / 2;
+      vizCtx.fillStyle = i % 2 === 0 ? "rgba(255, 0, 85, 0.85)" : "rgba(255, 125, 170, 0.75)";
+      vizCtx.beginPath();
+      if (vizCtx.roundRect) {
+        vizCtx.roundRect(x, y, barWidth, bh, 3);
+      } else {
+        vizCtx.rect(x, y, barWidth, bh);
+      }
+      vizCtx.fill();
+    }
+  }
+}
+// Mulai loop
+requestAnimationFrame(drawVisualizer);
   if (!vizCtx) return;
 
   const w = vizCanvas.width, h = vizCanvas.height;
