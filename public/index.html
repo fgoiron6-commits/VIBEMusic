@@ -1563,6 +1563,17 @@ async function applyDynamicTheme(track) {
   root.style.setProperty("--theme-bg-1", `hsl(${hue} 35% 6%)`);
   root.style.setProperty("--theme-bg-2", `hsl(${hue} 44% 13%)`);
 }
+    // --- RADAR OTOMATIS GANTI WARNA ---
+let lastThemedTitle = "";
+setInterval(() => {
+  if (typeof queue !== "undefined" && typeof currentIndex !== "undefined" && currentIndex >= 0) {
+    const currentTrack = queue[currentIndex];
+    if (currentTrack && currentTrack.title && currentTrack.title !== lastThemedTitle) {
+      lastThemedTitle = currentTrack.title;
+      applyDynamicTheme(currentTrack);
+    }
+  }
+}, 1000);
   </script>
 </body>
 </html>
