@@ -952,8 +952,7 @@ function drawVisualizer() {
 }
 // Mulai loop
 requestAnimationFrame(drawVisualizer);
-  if (!vizCtx) return;
-
+  
     async function findFullAudioList(track, vid) {
       const q = `${track.title} ${track.artist}`.trim();
       const found = [];
