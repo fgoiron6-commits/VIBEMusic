@@ -189,74 +189,7 @@ window.onerror = function(msg, url, line, col, error) {
     .sync-line.active::before { content: "●"; color: #FF2A70; margin-right: 8px; font-size: 12px; vertical-align: middle; }
     .lyrics-text { white-space: pre-line; font-size: 14px; line-height: 1.65; color: #e2e2e2; text-align: center; padding: 10px; }
     /* ============================================
-   GLASSMORPHISM + DYNAMIC THEME — patch v1
-   ============================================ */
-
-:root {
-  --theme-h: 240;
-  --theme-s: 65%;
-  --theme-primary: hsl(var(--theme-h) var(--theme-s) 62%);
-  --theme-glow: hsl(var(--theme-h) 80% 60% / 0.4);
-  --theme-bg-1: hsl(var(--theme-h) 35% 6%);
-  --theme-bg-2: hsl(var(--theme-h) 42% 12%);
-  --glass-bg: rgba(255, 255, 255, 0.055);
-  --glass-bg-strong: rgba(255, 255, 255, 0.09);
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-blur: 22px;
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.28),
-                  inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-/* base background — akan di-override oleh theme */
-body {
-  background: radial-gradient(ellipse at 50% 0%, var(--theme-bg-2), var(--theme-bg-1) 72%) !important;
-  background-attachment: fixed !important;
-  transition: background 0.9s cubic-bezier(0.4, 0, 0.2, 1);
-  min-height: 100vh;
-  position: relative;
-  overflow-x: hidden;
-}
-
-/* animated mesh di belakang */
-body::before {
-  content: "";
-  position: fixed;
-  inset: -30%;
-  z-index: -2;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 25% 30%, var(--theme-glow), transparent 42%),
-    radial-gradient(circle at 78% 68%, hsl(var(--theme-h) 70% 48% / 0.22), transparent 48%),
-    radial-gradient(circle at 60% 15%, hsl(calc(var(--theme-h) + 60) 65% 55% / 0.14), transparent 45%);
-  filter: blur(70px);
-  animation: meshDrift 22s ease-in-out infinite;
-  transition: background 0.9s ease;
-}
-@keyframes meshDrift {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33%      { transform: translate(2.5%, -1.5%) scale(1.08); }
-  66%      { transform: translate(-1.8%, 1.2%) scale(1.04); }
-}
-
-/* noise grain halus buat tekstur premium */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-}
-
-/* ========== PANEL KACA ========== */
-
-/* mini player */
-#miniPlayer,
-.mini-player,
-.player-bar {
-  background: var(--glass-bg-strong) !important;
-  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+-blur)) saturate(160%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   border: 1px solid var(--glass-border) !important;
   border-radius: 18px !important;
@@ -397,30 +330,15 @@ input[type="range"] {
   transition: all 0.4s ease;
 }
 
-/* nav item aktif */
-.nav-item.active,
-.bottom-nav .nav-item.active {
-  color: var(--theme-primary) !important;
-  text-shadow: 0 0 12px var(--theme-glow);
-                            }
     /* ============================================
-   AMBIENT MODE & MICRO-INTERACTIONS
+   AMBIENT MODE + VOLUME + SWIPE + TOAST
    ============================================ */
-   
-/* Animasi masuk buat tiap ganti tab */
+
+/* Animasi masuk tab */
 .view.active { animation: fadeUp 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 
-/* Tombol dipencet makin mantap */
-button:active, .chip:active { transform: scale(0.94); transition: transform 0.1s; }
-
-/* Transisi Full Player */
-#fullPlayer { transition: background 0.4s ease, opacity 0.3s ease; }
-
-/* --- AMBIENT MODE STYLES --- */
+/* Ambient mode — full screen black */
 body.ambient-active #fullPlayer {
   background: #000 !important;
   position: fixed !important;
@@ -431,7 +349,7 @@ body.ambient-active #fullPlayer {
 body.ambient-active .topbar,
 body.ambient-active #miniPlayer,
 body.ambient-active .bottom-nav,
-body.ambient-active #fullPlayer * {
+body.ambient-active #fullPlayer > *:not(#vizCanvas):not(.fp-title):not(.fp-artist) {
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 0.4s ease;
@@ -444,32 +362,37 @@ body.ambient-active #vizCanvas {
   transform: translate(-50%, -50%) !important;
   width: 100vw !important;
   height: 60vh !important;
+  background: transparent !important;
 }
-/* Teks lagu tetap muncul tipis-tipis di pojok */
 body.ambient-active #fullPlayer .fp-title,
 body.ambient-active #fullPlayer .fp-artist {
-  opacity: 0.3 !important;
+  opacity: 0.35 !important;
   pointer-events: auto !important;
   position: absolute !important;
   bottom: 40px !important;
   left: 20px !important;
-  transition: opacity 0.4s ease;
 }
-    /* --- FIX VISUALIZER POSITION --- */
-#vizCanvas {
-  display: block !important;
-  width: 100% !important;
-  height: 80px !important; /* Sesuaikan tinggi sesuai selera */
-  margin: 15px 0 !important;
-  position: relative !important;
-  z-index: 10 !important;
-  pointer-events: none; /* Biar gak ngeblok tombol */
-}
-/* Kalau canvas-nya ada di dalam panel kaca full player, kasih background tipis */
-#fullPlayer #vizCanvas {
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 12px;
-}
+
+/* Volume slider */
+.__vol { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; padding: 0 4px; }
+.__vol span { font-size: 14px; opacity: .7; }
+.__volI { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.15); -webkit-appearance: none; appearance: none; outline: none; cursor: pointer; }
+.__volI::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--theme-primary, #FF0055); box-shadow: 0 0 10px var(--theme-glow); cursor: pointer; }
+.__volI::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: none; background: var(--theme-primary, #FF0055); box-shadow: 0 0 10px var(--theme-glow); cursor: pointer; }
+
+/* Swipe hint */
+.__swipe { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 56px; color: var(--theme-primary, #FF0055); pointer-events: none; opacity: 0; transition: opacity .15s ease; text-shadow: 0 0 30px var(--theme-glow); z-index: 9999; }
+.__swipe.__show { opacity: .9; }
+#fpArt { transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s ease; }
+body.__swipeR #fpArt { transform: translateX(40px) scale(.9); opacity: .5; }
+body.__swipeL #fpArt { transform: translateX(-40px) scale(.9); opacity: .5; }
+
+/* Toast */
+@keyframes __tIn { from { opacity:0; transform:translateY(-10px) scale(.95); } to { opacity:1; transform:none; } }
+@keyframes __tOut { to { opacity:0; transform:translateY(-10px) scale(.95); } }
+
+/* Playing glow */
+#miniPlayer.__play { border-color: var(--theme-primary) !important; box-shadow: 0 10px 28px rgba(0,0,0,.72), 0 0 24px var(--theme-glow) !important; }
   </style>
 </head>
 <body>
@@ -1811,70 +1734,235 @@ else boot();
   else fixAudio();
 })();
 
-/* ============================================
-   AMBIENT MODE + VOLUME + SWIPE + TOAST
-   ============================================ */
+    (function(){
+'use strict';
 
-/* Animasi masuk tab */
-.view.active { animation: fadeUp 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
-@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+/* 1. MATIIN VISUALIZER (biang audio rusak) */
+try {
+  window.drawVisualizer = function(){};
+  window.initAudioAnalysis = function(){};
+  if (typeof audioCtx !== 'undefined' && audioCtx) {
+    try { audioCtx.close(); } catch(e){}
+    window.audioCtx = null;
+  }
+  if (typeof bgAudio !== 'undefined' && bgAudio) {
+    bgAudio.removeAttribute('crossorigin');
+    bgAudio.crossOrigin = null;
+    if (bgAudio.volume === 0) bgAudio.volume = 1;
+  }
+} catch(e){}
 
-/* Ambient mode — full screen black */
-body.ambient-active #fullPlayer {
-  background: #000 !important;
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 99999 !important;
-  border-radius: 0 !important;
-}
-body.ambient-active .topbar,
-body.ambient-active #miniPlayer,
-body.ambient-active .bottom-nav,
-body.ambient-active #fullPlayer > *:not(#vizCanvas):not(.fp-title):not(.fp-artist) {
-  opacity: 0 !important;
-  pointer-events: none !important;
-  transition: opacity 0.4s ease;
-}
-body.ambient-active #vizCanvas {
-  opacity: 1 !important;
-  pointer-events: auto !important;
-  position: absolute !important;
-  top: 50% !important; left: 50% !important;
-  transform: translate(-50%, -50%) !important;
-  width: 100vw !important;
-  height: 60vh !important;
-  background: transparent !important;
-}
-body.ambient-active #fullPlayer .fp-title,
-body.ambient-active #fullPlayer .fp-artist {
-  opacity: 0.35 !important;
-  pointer-events: auto !important;
-  position: absolute !important;
-  bottom: 40px !important;
-  left: 20px !important;
+/* 2. TOAST */
+function toast(msg, type) {
+  type = type || 'info';
+  var c = document.getElementById('__tC');
+  if (!c) {
+    c = document.createElement('div');
+    c.id = '__tC';
+    c.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:999999;display:flex;flex-direction:column;gap:8px;pointer-events:none;align-items:center;max-width:90vw';
+    document.body.appendChild(c);
+  }
+  var colors = { info:'#6a8fc9', success:'#7fae7a', danger:'#c96464', warn:'#d4a656' };
+  var col = colors[type] || colors.info;
+  var t = document.createElement('div');
+  t.style.cssText = 'background:rgba(20,18,25,0.95);border:1px solid '+col+';color:'+col+';padding:9px 16px;border-radius:12px;font-size:13px;font-weight:600;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 8px 32px rgba(0,0,0,0.5);max-width:320px;text-align:center;animation:__tIn .25s ease';
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(function(){
+    t.style.animation = '__tOut .25s ease forwards';
+    setTimeout(function(){ t.remove(); }, 250);
+  }, 2200);
 }
 
-/* Volume slider */
-.__vol { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; padding: 0 4px; }
-.__vol span { font-size: 14px; opacity: .7; }
-.__volI { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.15); -webkit-appearance: none; appearance: none; outline: none; cursor: pointer; }
-.__volI::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--theme-primary, #FF0055); box-shadow: 0 0 10px var(--theme-glow); cursor: pointer; }
-.__volI::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: none; background: var(--theme-primary, #FF0055); box-shadow: 0 0 10px var(--theme-glow); cursor: pointer; }
+/* 3. HAPTIC */
+function buzz(ms){ ms = ms || 12; try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
 
-/* Swipe hint */
-.__swipe { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 56px; color: var(--theme-primary, #FF0055); pointer-events: none; opacity: 0; transition: opacity .15s ease; text-shadow: 0 0 30px var(--theme-glow); z-index: 9999; }
-.__swipe.__show { opacity: .9; }
-#fpArt { transition: transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s ease; }
-body.__swipeR #fpArt { transform: translateX(40px) scale(.9); opacity: .5; }
-body.__swipeL #fpArt { transform: translateX(-40px) scale(.9); opacity: .5; }
+/* 4. MEDIA SESSION */
+function updateMediaSession(track) {
+  if (!('mediaSession' in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title || 'Unknown',
+      artist: track.artist || 'Unknown',
+      album: 'VIBE Music',
+      artwork: [{ src: track.cover || '', sizes: '512x512', type: 'image/jpeg' }]
+    });
+  } catch(e){}
+}
+if ('mediaSession' in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler('play', function(){ if (typeof togglePlay === 'function') togglePlay(); });
+    navigator.mediaSession.setActionHandler('pause', function(){ if (typeof togglePlay === 'function') togglePlay(); });
+    navigator.mediaSession.setActionHandler('nexttrack', function(){ if (typeof playNext === 'function') playNext(); });
+    navigator.mediaSession.setActionHandler('previoustrack', function(){ if (typeof playPrev === 'function') playPrev(); });
+  } catch(e){}
+}
 
-/* Toast */
-@keyframes __tIn { from { opacity:0; transform:translateY(-10px) scale(.95); } to { opacity:1; transform:none; } }
-@keyframes __tOut { to { opacity:0; transform:translateY(-10px) scale(.95); } }
+/* 5. AMBIENT MODE (double tap full player) */
+function toggleAmbient() {
+  document.body.classList.toggle('ambient-active');
+  var active = document.body.classList.contains('ambient-active');
+  if (active) {
+    try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){}); } catch(e){}
+    if (typeof openFullPlayer === 'function') openFullPlayer();
+  } else {
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function(){}); } catch(e){}
+  }
+}
+document.addEventListener('DOMContentLoaded', function(){
+  var fp = document.getElementById('fullPlayer');
+  if (fp) {
+    var lastTap = 0;
+    fp.addEventListener('click', function(e) {
+      if (e.target.closest && e.target.closest('button, input, canvas')) return;
+      if (document.body.classList.contains('ambient-active')) {
+        toggleAmbient();
+        return;
+      }
+      var now = Date.now();
+      if (now - lastTap < 300) toggleAmbient();
+      lastTap = now;
+    });
+  }
+});
 
-/* Playing glow */
-#miniPlayer.__play { border-color: var(--theme-primary) !important; box-shadow: 0 10px 28px rgba(0,0,0,.72), 0 0 24px var(--theme-glow) !important; }
-    
+/* 6. VOLUME SLIDER */
+function addVolume() {
+  var target = document.querySelector('#fullPlayer .progress-wrap');
+  if (!target || document.getElementById('__volW')) return;
+  var wrap = document.createElement('div');
+  wrap.id = '__volW';
+  wrap.className = '__vol';
+  var v = (typeof bgAudio !== 'undefined' && bgAudio) ? Math.round(bgAudio.volume * 100) : 100;
+  wrap.innerHTML = '<span>🔊</span><input class="__volI" id="__volI" type="range" min="0" max="100" value="'+v+'">';
+  target.parentNode.insertBefore(wrap, target.nextSibling);
+  var input = wrap.querySelector('#__volI');
+  input.addEventListener('input', function(e){
+    var val = parseInt(e.target.value, 10) / 100;
+    if (typeof bgAudio !== 'undefined' && bgAudio) bgAudio.volume = val;
+    try { localStorage.setItem('vibe_volume', String(val)); } catch(err){}
+  });
+  try {
+    var saved = localStorage.getItem('vibe_volume');
+    if (saved !== null && typeof bgAudio !== 'undefined' && bgAudio) {
+      bgAudio.volume = parseFloat(saved);
+      input.value = Math.round(parseFloat(saved) * 100);
+    }
+  } catch(e){}
+}
+
+/* 7. SWIPE GESTURE */
+function addSwipe() {
+  var el = document.getElementById('fpArt');
+  if (!el) return;
+  var x0 = 0, y0 = 0, t0 = 0, hint = null, lastDir = 0;
+  function getHint() {
+    if (!hint) { hint = document.createElement('div'); hint.className = '__swipe'; document.body.appendChild(hint); }
+    return hint;
+  }
+  function reset() {
+    document.body.classList.remove('__swipeL', '__swipeR');
+    if (hint) hint.classList.remove('__show');
+    lastDir = 0;
+  }
+  el.addEventListener('touchstart', function(e){
+    var t = e.touches[0];
+    x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+  }, { passive: true });
+  el.addEventListener('touchmove', function(e){
+    var t = e.touches[0];
+    var dx = t.clientX - x0, dy = t.clientY - y0;
+    var dir = (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) ? (dx > 0 ? 1 : -1) : 0;
+    if (dir === lastDir) return;
+    lastDir = dir;
+    if (dir) {
+      var h = getHint();
+      h.textContent = dir > 0 ? '⏮' : '⏭';
+      h.classList.add('__show');
+      document.body.classList.toggle('__swipeR', dir > 0);
+      document.body.classList.toggle('__swipeL', dir < 0);
+    } else reset();
+  }, { passive: true });
+  el.addEventListener('touchend', function(e){
+    var t = e.changedTouches[0];
+    var dx = t.clientX - x0, dy = t.clientY - y0;
+    var dt = Date.now() - t0;
+    reset();
+    if (dt < 600 && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      buzz(15);
+      if (dx > 0) {
+        if (typeof playPrev === 'function') playPrev();
+        toast('⏮ Sebelumnya', 'info');
+      } else {
+        if (typeof playNext === 'function') playNext();
+        toast('⏭ Berikutnya', 'info');
+      }
+    }
+  }, { passive: true });
+}
+
+/* 8. KEYBOARD SHORTCUT */
+function addKeys() {
+  document.addEventListener('keydown', function(e){
+    if (e.target && e.target.tagName && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    var k = e.key;
+    if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); if (typeof togglePlay === 'function') togglePlay(); }
+    else if (k === 'ArrowRight') { e.preventDefault(); if (bgAudio && bgAudio.duration) bgAudio.currentTime = Math.min(bgAudio.duration, bgAudio.currentTime + 5); }
+    else if (k === 'ArrowLeft')  { e.preventDefault(); if (bgAudio && bgAudio.duration) bgAudio.currentTime = Math.max(0, bgAudio.currentTime - 5); }
+    else if (k === 'ArrowUp')    { e.preventDefault(); if (bgAudio) bgAudio.volume = Math.min(1, bgAudio.volume + 0.05); }
+    else if (k === 'ArrowDown')  { e.preventDefault(); if (bgAudio) bgAudio.volume = Math.max(0, bgAudio.volume - 0.05); }
+    else if (k === 'n' || k === 'N') { if (typeof playNext === 'function') playNext(); }
+    else if (k === 'p' || k === 'P') { if (typeof playPrev === 'function') playPrev(); }
+    else if (k === 'f' || k === 'F') { if (typeof openFullPlayer === 'function') openFullPlayer(); }
+    else if (k === 'Escape') { if (typeof closeFullPlayer === 'function') closeFullPlayer(); }
+  });
+}
+
+/* 9. PLAYING GLOW (event-based) */
+function addPlayingGlow() {
+  if (typeof bgAudio === 'undefined' || !bgAudio) return;
+  var m = document.getElementById('miniPlayer');
+  if (!m) return;
+  bgAudio.addEventListener('play', function(){ m.classList.add('__play'); });
+  bgAudio.addEventListener('pause', function(){ m.classList.remove('__play'); });
+  bgAudio.addEventListener('ended', function(){ m.classList.remove('__play'); });
+}
+
+/* 10. PATCH ALERT */
+function patchAlert() {
+  var orig = window.alert;
+  window.alert = function(msg) {
+    try { toast(String(msg), 'warn'); } catch(e) { orig.call(window, msg); }
+  };
+}
+
+/* 11. AUTO MEDIA SESSION SYNC (1s, cuma update kalau lagu beda) */
+var __lastMS = '';
+setInterval(function() {
+  try {
+    if (typeof queue === 'undefined' || typeof currentIndex === 'undefined') return;
+    if (currentIndex < 0 || !queue[currentIndex]) return;
+    var t = queue[currentIndex];
+    if (t && t.title && t.title !== __lastMS) {
+      __lastMS = t.title;
+      updateMediaSession(t);
+    }
+  } catch(e){}
+}, 1000);
+
+/* BOOT */
+function boot() {
+  patchAlert();
+  addVolume();
+  addSwipe();
+  addKeys();
+  addPlayingGlow();
+  setTimeout(function(){ toast('✨ Siap', 'success'); }, 1200);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+
+})();
   </script>
 </body>
 </html>
