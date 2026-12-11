@@ -1777,6 +1777,39 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 
 })();
+
+    (function(){
+  function fixAudio(){
+    if (typeof bgAudio === 'undefined' || !bgAudio) return;
+
+    // 1. Reset volume (kalau ke-set 0 sama slider kemarin)
+    bgAudio.volume = 1;
+    try { localStorage.removeItem('vibe_volume'); } catch(e){}
+
+    // 2. Bersihin CORS yang nyangkut
+    bgAudio.removeAttribute('crossorigin');
+    bgAudio.crossOrigin = null;
+
+    // 3. Matiin Web Audio graph yang hijack output
+    if (typeof audioCtx !== 'undefined' && audioCtx) {
+      try { audioCtx.close(); } catch(e){}
+      try { window.audioCtx = null; } catch(e){}
+    }
+
+    // 4. Cegah visualizer nge-hijack lagi
+    window.initAudioAnalysis = function(){};
+
+    // 5. Paksa crossOrigin bersih tiap play
+    var orig = bgAudio.play.bind(bgAudio);
+    bgAudio.play = function(){
+      bgAudio.removeAttribute('crossorigin');
+      bgAudio.crossOrigin = null;
+      return orig();
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fixAudio);
+  else fixAudio();
+})();
     
   </script>
 </body>
