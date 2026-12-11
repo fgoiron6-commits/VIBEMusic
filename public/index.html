@@ -397,6 +397,58 @@ input[type="range"] {
   color: var(--theme-primary) !important;
   text-shadow: 0 0 12px var(--theme-glow);
                             }
+    /* ============================================
+   AMBIENT MODE & MICRO-INTERACTIONS
+   ============================================ */
+   
+/* Animasi masuk buat tiap ganti tab */
+.view.active { animation: fadeUp 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Tombol dipencet makin mantap */
+button:active, .chip:active { transform: scale(0.94); transition: transform 0.1s; }
+
+/* Transisi Full Player */
+#fullPlayer { transition: background 0.4s ease, opacity 0.3s ease; }
+
+/* --- AMBIENT MODE STYLES --- */
+body.ambient-active #fullPlayer {
+  background: #000 !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  border-radius: 0 !important;
+}
+body.ambient-active .topbar,
+body.ambient-active #miniPlayer,
+body.ambient-active .bottom-nav,
+body.ambient-active #fullPlayer * {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.4s ease;
+}
+body.ambient-active #vizCanvas {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  position: absolute !important;
+  top: 50% !important; left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: 100vw !important;
+  height: 60vh !important;
+}
+/* Teks lagu tetap muncul tipis-tipis di pojok */
+body.ambient-active #fullPlayer .fp-title,
+body.ambient-active #fullPlayer .fp-artist {
+  opacity: 0.3 !important;
+  pointer-events: auto !important;
+  position: absolute !important;
+  bottom: 40px !important;
+  left: 20px !important;
+  transition: opacity 0.4s ease;
+}
   </style>
 </head>
 <body>
@@ -1646,6 +1698,41 @@ if ("mediaSession" in navigator) {
   navigator.mediaSession.setActionHandler("nexttrack", () => playNext());
   navigator.mediaSession.setActionHandler("previoustrack", () => playPrev());
 }
+    // --- AMBIENT MODE LOGIC ---
+function toggleAmbientMode() {
+  document.body.classList.toggle("ambient-active");
+  
+  // Kalau masuk ambient mode, paksa layar jadi fullscreen
+  if (document.body.classList.contains("ambient-active")) {
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    openFullPlayer();
+  } else {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
+}
+
+// --- TAP 2X DI VISUALIZER UNTUK AMBIENT MODE ---
+let lastTap = 0;
+document.getElementById("vizCanvas").addEventListener("click", (e) => {
+  const now = Date.now();
+  // Kalau di-tap 2x dalam waktu kurang dari 300ms
+  if (now - lastTap < 300) {
+    toggleAmbientMode();
+  }
+  lastTap = now;
+});
+
+// --- KELUAR DARI AMBIENT MODE DENGAN TAP DIMANA AJA ---
+document.getElementById("fullPlayer").addEventListener("click", (e) => {
+  // Kalau lagi di ambient mode & user nge-tap layar (bukan swipe/geser)
+  if (document.body.classList.contains("ambient-active")) {
+    toggleAmbientMode();
+  }
+});
   </script>
 </body>
 </html>
