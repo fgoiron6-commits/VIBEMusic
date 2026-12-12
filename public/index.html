@@ -592,6 +592,168 @@ body.ambient-active #fullPlayer .fp-title, body.ambient-active #fullPlayer .fp-a
   background: linear-gradient(180deg, var(--theme-primary, #FF0055), transparent);
   border-radius: 2px;
 }
+
+    /* ============================================
+   SYNCED LYRICS — NEON EDITION
+   ============================================ */
+
+/* Container lirik */
+.__lyrWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px 100px;
+  perspective: 1000px;
+}
+
+/* Baris lirik dasar — blur + redup */
+.__lyrLine {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+  color: rgba(255,255,255,0.30);
+  padding: 10px 20px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  filter: blur(0.6px);
+  opacity: 0.6;
+}
+
+/* Baris yang sudah lewat */
+.__lyrLine.__past {
+  color: rgba(255,255,255,0.18);
+  filter: blur(1.2px);
+  opacity: 0.4;
+}
+
+/* Baris aktif — highlight neon */
+.__lyrLine.__active {
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+  opacity: 1;
+  filter: blur(0);
+  padding: 16px 24px 16px 40px;
+  background: linear-gradient(135deg,
+    rgba(255,0,85,0.18),
+    rgba(255,107,157,0.28),
+    rgba(255,0,85,0.18));
+  background-size: 200% 200%;
+  border: 1px solid rgba(255,92,148,0.7);
+  box-shadow:
+    0 0 30px rgba(255,0,85,0.4),
+    0 0 60px rgba(255,0,85,0.2),
+    inset 0 0 24px rgba(255,0,85,0.08);
+  text-shadow: 0 0 20px rgba(255,120,165,0.9);
+  transform: scale(1.04) translateZ(0);
+  position: relative;
+  animation: __lyrFlow 4s ease-in-out infinite;
+}
+@keyframes __lyrFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+/* Dot pulsing di kiri baris aktif */
+.__lyrLine.__active::before {
+  content: '' !important;
+  position: absolute !important;
+  left: 14px !important;
+  top: 50% !important;
+  width: 10px !important;
+  height: 10px !important;
+  transform: translateY(-50%) !important;
+  border-radius: 50% !important;
+  background: #FF0055 !important;
+  box-shadow:
+    0 0 12px #FF0055,
+    0 0 24px #FF0055,
+    0 0 36px rgba(255,0,85,0.6) !important;
+  animation: __lyrDot 1.2s ease-in-out infinite !important;
+}
+@keyframes __lyrDot {
+  0%, 100% { transform: translateY(-50%) scale(1);   opacity: 1; }
+  50%      { transform: translateY(-50%) scale(1.6); opacity: 0.65; }
+}
+
+/* Progress bar di atas */
+.__lyrProg {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 3px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 2px;
+  margin: 6px 8px 12px;
+  overflow: hidden;
+}
+.__lyrProgFill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #FF0055, #ff6b9d, #FF0055);
+  background-size: 200% 100%;
+  box-shadow: 0 0 14px #FF0055;
+  border-radius: 2px;
+  transition: width 0.1s linear;
+  animation: __lyrShimmer 2s linear infinite;
+}
+@keyframes __lyrShimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+/* Offset control */
+.__lyrOffset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px;
+  margin: 8px 8px 4px;
+  font-size: 12px;
+  color: rgba(255,255,255,0.5);
+}
+.__lyrOffset button {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,0,85,0.4);
+  background: rgba(255,0,85,0.1);
+  color: #ff85ae;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.2s ease;
+}
+.__lyrOffset button:active {
+  background: #FF0055;
+  color: #fff;
+  transform: scale(0.9);
+}
+
+/* Gradient mask di atas & bawah biar fade */
+#drawerBox {
+  mask-image: linear-gradient(180deg,
+    transparent 0%,
+    black 10%,
+    black 85%,
+    transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg,
+    transparent 0%,
+    black 10%,
+    black 85%,
+    transparent 100%);
+}
+
+/* Scrollbar tipis */
+#drawerBox::-webkit-scrollbar { width: 2px; }
+#drawerBox::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--theme-primary, #FF0055), transparent);
+  border-radius: 2px;
+    }
   </style>
 </head>
 <body>
@@ -2645,6 +2807,271 @@ setInterval(function(){
     updateLyricProgress();
   }
 }, 400);
+
+})();
+
+    (function(){
+'use strict';
+
+/* ============================================
+   SISTEM LIRIK BARU — self-contained
+   ============================================ */
+
+var LYR = {
+  parsed: [],
+  els: [],
+  lastIdx: -1,
+  key: '',
+  offset: parseFloat(localStorage.getItem('vibe_lyr_off') || '0'),
+  box: null,
+  progEl: null
+};
+
+/* Parse LRC */
+function parseLRC(text) {
+  if (!text) return [];
+  var lines = text.split(/\r?\n/);
+  var out = [];
+  var rx = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    var times = [];
+    var m;
+    rx.lastIndex = 0;
+    while ((m = rx.exec(line)) !== null) {
+      times.push(parseInt(m[1],10)*60 + parseInt(m[2],10) + parseInt((m[3]||"0").padEnd(3,"0"),10)/1000);
+    }
+    var txt = line.replace(rx, '').trim();
+    if (times.length && txt) {
+      for (var j = 0; j < times.length; j++) out.push({ time: times[j], text: txt });
+    }
+  }
+  return out.sort(function(a,b){ return a.time - b.time; });
+}
+
+/* Ambil lirik dari lrclib */
+function fetchLyrics(track) {
+  var q1 = 'https://lrclib.net/api/get?track_name=' + encodeURIComponent(track.title) +
+           '&artist_name=' + encodeURIComponent(track.artist);
+  return fetch(q1).then(function(r){
+    if (r.ok) return r.json();
+    throw new Error('not found');
+  }).catch(function(){
+    var q2 = 'https://lrclib.net/api/search?q=' + encodeURIComponent(track.title + ' ' + track.artist.split(',')[0]);
+    return fetch(q2).then(function(r){ return r.json(); }).then(function(arr){
+      if (Array.isArray(arr) && arr.length) {
+        return arr.find(function(x){ return x.syncedLyrics; }) || arr[0];
+      }
+      return null;
+    });
+  });
+}
+
+/* Render drawer lirik */
+function renderLyrics(track) {
+  var box = document.getElementById('drawerBox');
+  if (!box) return;
+  LYR.box = box;
+  LYR.key = track.title + '::' + track.artist;
+  LYR.parsed = [];
+  LYR.els = [];
+  LYR.lastIdx = -1;
+
+  box.innerHTML = '<div class="loader">Menyelaraskan lirik...</div>';
+
+  fetchLyrics(track).then(function(rec){
+    if (LYR.key !== track.title + '::' + track.artist) return;
+
+    if (!rec) {
+      box.innerHTML = '<div class="lyrics-text">Lirik belum tersedia untuk lagu ini.</div>';
+      return;
+    }
+
+    if (rec.syncedLyrics) {
+      LYR.parsed = parseLRC(rec.syncedLyrics);
+      if (!LYR.parsed.length) {
+        box.innerHTML = '<div class="lyrics-text">Lirik tidak valid.</div>';
+        return;
+      }
+      buildLyricsUI();
+    } else if (rec.plainLyrics) {
+      box.innerHTML = '<div class="lyrics-text">' + esc(rec.plainLyrics) + '</div>';
+    } else {
+      box.innerHTML = '<div class="lyrics-text">Lirik belum tersedia.</div>';
+    }
+  }).catch(function(){
+    box.innerHTML = '<div class="lyrics-text">Gagal memuat lirik.</div>';
+  });
+}
+
+/* Bikin UI lirik */
+function buildLyricsUI() {
+  var box = LYR.box;
+  if (!box) return;
+
+  var html = '';
+  html += '<div class="__lyrProg"><div class="__lyrProgFill" id="__lyrProgFill"></div></div>';
+  html += '<div class="__lyrOffset">';
+  html += '  <span>Offset: <b id="__lyrOffTxt">' + LYR.offset + 's</b></span>';
+  html += '  <button onclick="window.__lyrOff(-0.5)">−</button>';
+  html += '  <button onclick="window.__lyrOff(0.5)">+</button>';
+  html += '</div>';
+  html += '<div class="__lyrWrap" id="__lyrWrap">';
+
+  for (var i = 0; i < LYR.parsed.length; i++) {
+    html += '<div class="__lyrLine" data-idx="' + i + '" onclick="window.__lyrJump(' + i + ')">' +
+            esc(LYR.parsed[i].text) + '</div>';
+  }
+  html += '</div>';
+
+  box.innerHTML = html;
+
+  LYR.els = [];
+  var wrap = document.getElementById('__lyrWrap');
+  var nodes = wrap.querySelectorAll('.__lyrLine');
+  for (var k = 0; k < nodes.length; k++) LYR.els.push(nodes[k]);
+
+  LYR.progEl = document.getElementById('__lyrProgFill');
+
+  // Kalau audio udah jalan, langsung highlight
+  setTimeout(function(){ updateHighlight(true); }, 100);
+}
+
+/* Update highlight */
+function updateHighlight(force) {
+  if (!LYR.parsed.length || !LYR.els.length) return;
+  if (typeof activeDrawer !== 'undefined' && activeDrawer !== 'lyrics') return;
+
+  var cur = 0;
+  if (typeof activeEngine !== 'undefined' && activeEngine === 'yt'
+      && typeof ytPlayer !== 'undefined' && ytPlayer && ytPlayer.getCurrentTime) {
+    try { cur = ytPlayer.getCurrentTime() || 0; } catch(e){}
+  } else if (typeof bgAudio !== 'undefined' && bgAudio) {
+    cur = bgAudio.currentTime || 0;
+  }
+
+  cur += LYR.offset;
+
+  var idx = -1;
+  for (var i = 0; i < LYR.parsed.length; i++) {
+    if (cur + 0.2 >= LYR.parsed[i].time) idx = i;
+    else break;
+  }
+
+  if (idx === LYR.lastIdx && !force) {
+    updateProgress(cur);
+    return;
+  }
+
+  if (LYR.lastIdx >= 0 && LYR.els[LYR.lastIdx]) {
+    LYR.els[LYR.lastIdx].classList.remove('__active');
+    LYR.els[LYR.lastIdx].classList.add('__past');
+  }
+
+  LYR.lastIdx = idx;
+
+  if (idx >= 0 && LYR.els[idx]) {
+    LYR.els[idx].classList.remove('__past');
+    LYR.els[idx].classList.add('__active');
+    scrollToLine(idx);
+  }
+
+  updateProgress(cur);
+}
+
+/* Update progress bar */
+function updateProgress(cur) {
+  if (!LYR.progEl || !LYR.parsed.length) return;
+  var last = LYR.parsed[LYR.parsed.length - 1];
+  var total = (last && last.time) || 1;
+  var pct = Math.max(0, Math.min(100, (cur / total) * 100));
+  LYR.progEl.style.width = pct + '%';
+}
+
+/* Scroll smooth ke baris aktif */
+function scrollToLine(idx) {
+  var box = document.getElementById('drawerBox');
+  var el = LYR.els[idx];
+  if (!box || !el) return;
+  var target = el.offsetTop - (box.clientHeight / 2) + (el.clientHeight / 2);
+  box.scrollTo({ top: target, behavior: 'smooth' });
+}
+
+/* Global handlers */
+window.__lyrJump = function(idx) {
+  if (!LYR.parsed[idx]) return;
+  var t = LYR.parsed[idx].time - LYR.offset;
+  if (t < 0) t = 0;
+  if (typeof activeEngine !== 'undefined' && activeEngine === 'yt'
+      && typeof ytPlayer !== 'undefined' && ytPlayer && ytPlayer.seekTo) {
+    ytPlayer.seekTo(t, true);
+  } else if (typeof bgAudio !== 'undefined' && bgAudio) {
+    bgAudio.currentTime = t;
+  }
+  LYR.lastIdx = -1;
+  setTimeout(function(){ updateHighlight(true); }, 50);
+};
+
+window.__lyrOff = function(val) {
+  LYR.offset += val;
+  localStorage.setItem('vibe_lyr_off', LYR.offset);
+  var el = document.getElementById('__lyrOffTxt');
+  if (el) el.textContent = LYR.offset.toFixed(1) + 's';
+  LYR.lastIdx = -1;
+  updateHighlight(true);
+};
+
+/* OVERRIDE renderDrawer & switchDrawer */
+if (typeof window.renderDrawer === 'function') {
+  var _origRender = window.renderDrawer;
+  window.renderDrawer = function() {
+    if (typeof activeDrawer !== 'undefined' && activeDrawer === 'lyrics') {
+      var cur = (typeof queue !== 'undefined' && queue[currentIndex]) ? queue[currentIndex] : null;
+      if (cur) { renderLyrics(cur); return; }
+    }
+    return _origRender.apply(this, arguments);
+  };
+}
+
+if (typeof window.switchDrawer === 'function') {
+  var _origSwitch = window.switchDrawer;
+  window.switchDrawer = function(tab) {
+    _origSwitch.apply(this, arguments);
+    if (tab === 'lyrics') {
+      var cur = (typeof queue !== 'undefined' && queue[currentIndex]) ? queue[currentIndex] : null;
+      if (cur) renderLyrics(cur);
+    }
+  };
+}
+
+/* HOOK: timeupdate audio */
+if (typeof bgAudio !== 'undefined' && bgAudio && !bgAudio.__lyrHooked) {
+  bgAudio.addEventListener('timeupdate', function(){ updateHighlight(false); });
+  bgAudio.addEventListener('seeked', function(){ LYR.lastIdx = -1; updateHighlight(true); });
+  bgAudio.__lyrHooked = true;
+}
+
+/* HOOK: YouTube poll — ringan, cuma kalau tab lirik aktif */
+setInterval(function(){
+  if (typeof activeEngine !== 'undefined' && activeEngine === 'yt'
+      && typeof activeDrawer !== 'undefined' && activeDrawer === 'lyrics') {
+    updateHighlight(false);
+  }
+}, 400);
+
+/* Re-render drawer saat buka full player */
+if (typeof window.openFullPlayer === 'function') {
+  var _origOpen = window.openFullPlayer;
+  window.openFullPlayer = function() {
+    _origOpen.apply(this, arguments);
+    setTimeout(function(){
+      if (typeof activeDrawer !== 'undefined' && activeDrawer === 'lyrics') {
+        var cur = (typeof queue !== 'undefined' && queue[currentIndex]) ? queue[currentIndex] : null;
+        if (cur) renderLyrics(cur);
+      }
+    }, 100);
+  };
+}
 
 })();
   </script>
