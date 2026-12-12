@@ -492,6 +492,106 @@ body.ambient-active #fullPlayer .fp-title, body.ambient-active #fullPlayer .fp-a
 .__lyrCtrl button:active { background: #FF0055; }
 .sync-line { transition: transform 0.3s ease, color 0.3s ease, opacity 0.3s ease; }
 .sync-line.active { transform: scale(1.05); }
+
+    /* ============================================
+   FUTURISTIC SYNCED LYRICS
+   ============================================ */
+
+/* --- Progress bar penanda di atas lirik --- */
+.__lyrCtrl {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 5 !important;
+  background: rgba(11,11,15,0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  padding: 14px 8px 8px !important;
+  margin-bottom: 10px !important;
+  border-bottom: 1px solid rgba(255,255,255,0.05) !important;
+}
+.__lyrCtrl::before {
+  content: '' !important;
+  position: absolute !important;
+  left: 8px !important;
+  top: 4px !important;
+  height: 3px !important;
+  width: calc((100% - 16px) * var(--lyr-pct, 0) / 100) !important;
+  max-width: calc(100% - 16px) !important;
+  background: linear-gradient(90deg, var(--theme-primary, #FF0055), #ff6b9d, var(--theme-primary, #FF0055)) !important;
+  background-size: 200% 100% !important;
+  box-shadow: 0 0 14px var(--theme-primary, #FF0055) !important;
+  border-radius: 2px !important;
+  transition: width 0.15s linear !important;
+  animation: __lyrBarShimmer 2s linear infinite !important;
+}
+@keyframes __lyrBarShimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+/* --- Dot pulsing di baris aktif --- */
+.sync-line { position: relative !important; }
+
+.sync-line.active::before {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: 8px !important;
+  top: 50% !important;
+  width: 8px !important;
+  height: 8px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: translateY(-50%) !important;
+  border-radius: 50% !important;
+  background: var(--theme-primary, #FF0055) !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  vertical-align: middle !important;
+  box-shadow:
+    0 0 10px var(--theme-primary, #FF0055),
+    0 0 20px var(--theme-primary, #FF0055),
+    0 0 30px rgba(255,0,85,0.5) !important;
+  animation: __markerPulse 1.3s ease-in-out infinite !important;
+}
+@keyframes __markerPulse {
+  0%, 100% { transform: translateY(-50%) scale(1);   opacity: 1; }
+  50%      { transform: translateY(-50%) scale(1.5); opacity: 0.7; }
+}
+
+/* --- Baris aktif: gradient mengalir + glow --- */
+.sync-line.active {
+  padding-left: 26px !important;
+  background: linear-gradient(135deg,
+    rgba(255,0,85,0.14),
+    rgba(255,107,157,0.20),
+    rgba(255,0,85,0.14)) !important;
+  background-size: 200% 200% !important;
+  border: 1px solid rgba(255,92,148,0.55) !important;
+  animation: __activeGlow 3s ease-in-out infinite, __activeBg 4s ease-in-out infinite !important;
+  transform: scale(1.04) !important;
+}
+@keyframes __activeGlow {
+  0%, 100% { box-shadow: 0 6px 24px rgba(255,0,85,0.35), inset 0 0 20px rgba(255,0,85,0.05); }
+  50%      { box-shadow: 0 6px 32px rgba(255,0,85,0.55), inset 0 0 28px rgba(255,0,85,0.15); }
+}
+@keyframes __activeBg {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+/* --- Glow halus di container lirik --- */
+#drawerBox:has(.sync-wrap) {
+  box-shadow: inset 0 0 40px rgba(255,0,85,0.06) !important;
+  border-radius: 14px !important;
+}
+
+/* --- Scrollbar tipis futuristik --- */
+#drawerBox::-webkit-scrollbar { width: 2px; }
+#drawerBox::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--theme-primary, #FF0055), transparent);
+  border-radius: 2px;
+}
   </style>
 </head>
 <body>
@@ -2504,6 +2604,48 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   
 });
+})();
+
+    (function(){
+'use strict';
+
+/* ============================================
+   PROGRESS BAR LIRIK — 1 update per timeupdate
+   ============================================ */
+function updateLyricProgress() {
+  if (typeof activeDrawer !== 'undefined' && activeDrawer !== 'lyrics') return;
+  if (!window.parsedLyrics || !window.parsedLyrics.length) return;
+
+  var cur = 0;
+  if (typeof activeEngine !== 'undefined' && activeEngine === 'yt'
+      && typeof ytPlayer !== 'undefined' && ytPlayer && ytPlayer.getCurrentTime) {
+    try { cur = ytPlayer.getCurrentTime() || 0; } catch(e){}
+  } else if (typeof bgAudio !== 'undefined' && bgAudio) {
+    cur = bgAudio.currentTime || 0;
+  }
+
+  var arr = window.parsedLyrics;
+  var total = (arr[arr.length - 1] && arr[arr.length - 1].time) || 1;
+  var pct = Math.min(100, Math.max(0, (cur / total) * 100));
+  document.documentElement.style.setProperty('--lyr-pct', pct);
+}
+
+/* Hook ke audio — cuma sekali */
+if (typeof bgAudio !== 'undefined' && bgAudio && !bgAudio.__lyrProgHooked) {
+  bgAudio.addEventListener('timeupdate', updateLyricProgress);
+  bgAudio.__lyrProgHooked = true;
+}
+
+/* Hook untuk YouTube — cuma jalan kalau lagi di tab lirik */
+setInterval(function(){
+  if (typeof activeEngine !== 'undefined'
+      && activeEngine === 'yt'
+      && typeof activeDrawer !== 'undefined'
+      && activeDrawer === 'lyrics') {
+    updateLyricProgress();
+  }
+}, 400);
+
 })();
   </script>
 </body>
