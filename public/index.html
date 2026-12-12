@@ -477,7 +477,21 @@ body.ambient-active #fullPlayer { background: #000 !important; position: fixed !
 body.ambient-active .topbar, body.ambient-active #miniPlayer, body.ambient-active .bottom-nav, body.ambient-active #fullPlayer * { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.4s ease; }
 body.ambient-active #vizCanvas { opacity: 1 !important; pointer-events: auto !important; position: absolute !important; top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important; width: 100vw !important; height: 60vh !important; }
 body.ambient-active #fullPlayer .fp-title, body.ambient-active #fullPlayer .fp-artist { opacity: 0.3 !important; pointer-events: auto !important; position: absolute !important; bottom: 40px !important; left: 20px !important; transition: opacity 0.4s ease; }
-    
+
+    /* --- LIRIK PRO UI --- */
+.__lyrCtrl {
+  display: flex; justify-content: center; align-items: center; gap: 12px;
+  padding: 8px; margin-bottom: 8px; font-size: 12px; color: #aaa;
+  background: rgba(255,255,255,0.05); border-radius: 12px;
+}
+.__lyrCtrl button {
+  background: rgba(255,255,255,0.1); border: none; color: #fff;
+  width: 28px; height: 28px; border-radius: 50%; font-size: 16px; font-weight: bold;
+  cursor: pointer; display: grid; place-items: center;
+}
+.__lyrCtrl button:active { background: #FF0055; }
+.sync-line { transition: transform 0.3s ease, color 0.3s ease, opacity 0.3s ease; }
+.sync-line.active { transform: scale(1.05); }
   </style>
 </head>
 <body>
@@ -2296,6 +2310,200 @@ if (document.readyState === 'loading') {
   boot();
 }
 
+})();
+    (function(){
+'use strict';
+
+// Pastikan ini jalan setelah DOM siap
+window.addEventListener('DOMContentLoaded', () => {
+  
+  // --- 1. OVERRIDE FUNGSI LIRIK BAWAAN ---
+  window.__lyricOffset = parseFloat(localStorage.getItem('vibe_lyr_offset') || '0');
+  let __lyrEls = [];
+  let __lastIdx = -1;
+  let __lastKey = "";
+  
+  // Ganti fungsi parse biar dapet referensi elemen DOM-nya
+  window.parseLrcText = function(lrcStr) {
+    if (!lrcStr) return [];
+    const lines = lrcStr.split(/\r?\n/);
+    const out = [];
+    const rx = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;
+    for (const line of lines) {
+      let m;
+      const times = [];
+      while ((m = rx.exec(line)) !== null) {
+        times.push(parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + parseInt((m[3] || "0").padEnd(3, "0"), 10) / 1000);
+      }
+      const text = line.replace(rx, "").trim();
+      if (times.length && text) for (const t of times) out.push({ time: t, text });
+    }
+    return out.sort((a, b) => a.time - b.time);
+  };
+
+  // Ganti fungsi render biar ada tombol offset + simpan elemen
+  const oldLoad = window.loadSyncedLyrics;
+  window.loadSyncedLyrics = async function(track, box) {
+    const key = `${track.title}::${track.artist}`;
+    
+    // Kalau lagu sama & udah dirender, skip fetch ulang
+    if (__lastKey === key && box.innerHTML.includes('sync-wrap')) {
+      return; 
+    }
+    
+    __lastKey = key;
+    __lastIdx = -1;
+    __lyrEls = [];
+    
+    // Render UI Dulu
+    box.innerHTML = '<div class="loader">Menyelaraskan lirik...</div>';
+
+    let rec = null;
+    try {
+      const r1 = await fetch(`https://lrclib.net/api/get?track_name=${encodeURIComponent(track.title)}&artist_name=${encodeURIComponent(track.artist)}`);
+      if (r1.ok) rec = await r1.json();
+    } catch {}
+
+    if (!rec || (!rec.syncedLyrics && !rec.plainLyrics)) {
+      try {
+        const q = `${track.title} ${track.artist.split(",")[0]}`.trim();
+        const r2 = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`);
+        if (r2.ok) {
+          const arr = await r2.json();
+          if (Array.isArray(arr) && arr.length) rec = arr.find(x => x.syncedLyrics) || arr[0];
+        }
+      } catch {}
+    }
+
+    if (__lastKey !== key) return; // User ganti lagu pas fetch
+
+    if (rec?.syncedLyrics) {
+      const parsed = parseLrcText(rec.syncedLyrics);
+      if (parsed.length === 0) {
+        box.innerHTML = '<div class="lyrics-text">Lirik kosong.</div>';
+        return;
+      }
+
+      // Bikin struktur HTML
+      let html = `
+        <div class="__lyrCtrl">
+          <span>Offset: <b id="__lyrOffTxt">${__lyricOffset}s</b></span>
+          <button onclick="window.__chgOffset(-0.5)">-</button>
+          <button onclick="window.__chgOffset(0.5)">+</button>
+        </div>
+        <div class="sync-wrap">
+      `;
+      
+      parsed.forEach((it, idx) => {
+        html += `<div class="sync-line" id="sline_${idx}" onclick="jumpToLyricTime(${it.time})">${esc(it.text)}</div>`;
+      });
+      html += `</div>`;
+      
+      box.innerHTML = html;
+      
+      // Simpan elemen ke array biar akses instan
+      parsed.forEach((_, i) => __lyrEls.push(document.getElementById(`sline_${i}`)));
+      
+    } else if (rec?.plainLyrics) {
+      box.innerHTML = `<div class="lyrics-text">${esc(rec.plainLyrics)}</div>`;
+    } else {
+      box.innerHTML = '<div class="lyrics-text">Lirik belum tersedia.</div>';
+    }
+  };
+
+  // Fungsi ganti offset
+  window.__chgOffset = function(val) {
+    __lyricOffset += val;
+    localStorage.setItem('vibe_lyr_offset', __lyricOffset);
+    const el = document.getElementById('__lyrOffTxt');
+    if (el) el.textContent = `${__lyricOffset}s`;
+    // Paksa update posisi lirik
+    __lastIdx = -1; 
+    __syncHighlight();
+  };
+
+  // --- 2. MESIN SINKRONISASI (O(1) Pointer) ---
+  function __syncHighlight(force) {
+    if (typeof activeDrawer !== 'undefined' && activeDrawer !== 'lyrics') return;
+    if (!window.parsedLyrics || !window.parsedLyrics.length) return;
+    if (Date.now() < window.userScrollingLyricsUntil) return;
+
+    let cur = 0;
+    if (typeof activeEngine !== 'undefined' && activeEngine === 'yt' && ytPlayer && ytPlayer.getCurrentTime) {
+      cur = ytPlayer.getCurrentTime() || 0;
+    } else if (typeof bgAudio !== 'undefined') {
+      cur = bgAudio.currentTime || 0;
+    }
+    
+    // Tambahin offset (kalau lirik maju, offset positif)
+    cur += __lyricOffset;
+
+    let idx = -1;
+    const arr = window.parsedLyrics;
+    
+    // Algoritma cari index yang aktif
+    for (let i = 0; i < arr.length; i++) {
+      if (cur + 0.25 >= arr[i].time) idx = i;
+      else break;
+    }
+
+    if (idx === __lastIdx && !force) return;
+
+    // Hapus kelas active dari elemen sebelumnya (O(1))
+    if (__lastIdx >= 0 && __lyrEls[__lastIdx]) {
+      __lyrEls[__lastIdx].classList.remove('active');
+      __lyrEls[__lastIdx].classList.add('past');
+    }
+    
+    __lastIdx = idx;
+
+    // Tambah kelas active ke elemen baru (O(1))
+    if (idx >= 0 && __lyrEls[idx]) {
+      __lyrEls[idx].classList.remove('past');
+      __lyrEls[idx].classList.add('active');
+      
+      // Scroll manual pakai scrollTop biar gak berat
+      const drawer = document.getElementById('drawerBox');
+      if (drawer) {
+        const el = __lyrEls[idx];
+        const offset = el.offsetTop - (drawer.clientHeight / 2) + (el.clientHeight / 2);
+        drawer.scrollTo({ top: offset, behavior: 'smooth' });
+      }
+    }
+  }
+
+  // --- 3. HOOK EVENT AUDIO (Gantiin setInterval Boros) ---
+  
+  // Hapus setInterval lama dari kode lo
+  // (Kita gak bisa clear karena anonim, tapi kita matiin jalan pake return atas)
+  window.updateSyncedHighlight = function(){}; 
+
+  // Pasang listener baru yang JAUH lebih ringan
+  if (typeof bgAudio !== 'undefined') {
+    bgAudio.addEventListener('timeupdate', () => __syncHighlight(false));
+  }
+  
+  // Khusus YouTube, interval-nya dijarangin jadi 500ms (cuma buat cek)
+  setInterval(() => {
+    if (typeof activeEngine !== 'undefined' && activeEngine === 'yt') {
+      __syncHighlight(false);
+    }
+  }, 500);
+
+  // Override fungsi jump biar presisi
+  window.jumpToLyricTime = function(sec) {
+    window.userScrollingLyricsUntil = 0;
+    const target = sec - __lyricOffset;
+    if (typeof activeEngine !== 'undefined' && activeEngine === 'yt' && ytPlayer) {
+      ytPlayer.seekTo(target, true);
+    } else if (typeof bgAudio !== 'undefined') {
+      bgAudio.currentTime = target;
+    }
+    __lastIdx = -1;
+    setTimeout(__syncHighlight, 100);
+  };
+  
+});
 })();
   </script>
 </body>
