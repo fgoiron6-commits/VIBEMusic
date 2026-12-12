@@ -2208,6 +2208,95 @@ setInterval(() => {
 }, 1000);
 
 })();
+
+    (function(){
+'use strict';
+
+/* 1. AUDIO PRELOAD — hemat data & memori */
+function fixAudioPreload() {
+  if (typeof bgAudio !== 'undefined' && bgAudio) {
+    bgAudio.preload = 'metadata';
+  }
+}
+
+/* 2. CATALOG CACHE — dedupe + cache 10 menit */
+var _catCache = new Map();
+function wrapCatalog() {
+  if (typeof window.fetchCatalog !== 'function') return;
+  var orig = window.fetchCatalog;
+  window.fetchCatalog = function(q, limit) {
+    var l = limit || 20;
+    var key = q + '::' + l;
+    if (_catCache.has(key)) return _catCache.get(key);
+
+    var p = orig.call(this, q, l).then(function(res){
+      if (!res || res.length === 0) {
+        _catCache.delete(key);
+      }
+      return res;
+    }).catch(function(){
+      _catCache.delete(key);
+      return [];
+    });
+
+    _catCache.set(key, p);
+    setTimeout(function(){ _catCache.delete(key); }, 600000);
+
+    if (_catCache.size > 100) {
+      var firstKey = _catCache.keys().next().value;
+      _catCache.delete(firstKey);
+    }
+    return p;
+  };
+}
+
+/* 3. CSS OPTIMASI — skip render off-screen */
+function injectPerfCSS() {
+  if (document.getElementById('__perfCss')) return;
+  var s = document.createElement('style');
+  s.id = '__perfCss';
+  s.textContent = [
+    '.v-row, .mix-card, .sc-card { content-visibility: auto; contain-intrinsic-size: auto 60px; }',
+    '.v-row img, .mix-card img, .sc-card img { content-visibility: auto; }',
+    'img { -webkit-user-drag: none; user-select: none; }'
+  ].join('');
+  document.head.appendChild(s);
+}
+
+/* 4. LOW-END DETECTION — kurangi efek di HP lemah */
+function detectLowEnd() {
+  var hc = navigator.hardwareConcurrency || 4;
+  var mem = navigator.deviceMemory || 4;
+  var dpr = window.devicePixelRatio || 1;
+
+  if (hc <= 2 || mem <= 2 || dpr < 1.5) {
+    document.body.classList.add('low-end');
+    var s = document.createElement('style');
+    s.textContent = [
+      'body.low-end body::before { animation: none !important; filter: blur(40px) !important; }',
+      'body.low-end body::after { display: none !important; }',
+      'body.low-end #fullPlayer { backdrop-filter: blur(20px) !important; -webkit-backdrop-filter: blur(20px) !important; }',
+      'body.low-end .v-row, body.low-end .mix-card, body.low-end .sc-card { backdrop-filter: blur(8px) !important; -webkit-backdrop-filter: blur(8px) !important; }'
+    ].join('');
+    document.head.appendChild(s);
+  }
+}
+
+/* BOOT */
+function boot() {
+  fixAudioPreload();
+  wrapCatalog();
+  injectPerfCSS();
+  detectLowEnd();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
+
+})();
   </script>
 </body>
 </html>
